@@ -204,11 +204,11 @@ function buildRetrainingContext(planner, level, levelData) {
     fromLevel: entry?.fromLevel ?? null,
     category: entry?.category ?? null,
     categoryLabel: formatFeatCategoryLabel(entry?.category),
-    originalName: entry?.original?.name ?? 'Original feat',
-    replacementName: entry?.replacement?.name ?? 'Choose replacement',
+    originalName: entry?.original?.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.ORIGINAL_FEAT'),
+    replacementName: entry?.replacement?.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.CHOOSE_REPLACEMENT'),
     originalUuid: entry?.original?.uuid ?? entry?.original?.sourceId ?? null,
     replacementUuid: entry?.replacement?.uuid ?? null,
-    downtimeLabel: '1 week',
+    downtimeLabel: game.i18n.localize('PF2E_LEVELER.INTERFACE.ONE_WEEK'),
     sourceLabel: formatOriginalLevelLabel(entry?.fromLevel),
   }));
 
@@ -217,9 +217,9 @@ function buildRetrainingContext(planner, level, levelData) {
     activityLevel: level,
     fromLevel: entry?.fromLevel ?? null,
     originalName: localizeSkillSlug(entry?.original?.skill),
-    replacementName: entry?.replacement?.skill ? localizeSkillSlug(entry.replacement.skill) : 'Choose replacement',
+    replacementName: entry?.replacement?.skill ? localizeSkillSlug(entry.replacement.skill) : game.i18n.localize('PF2E_LEVELER.INTERFACE.CHOOSE_REPLACEMENT'),
     rankName: titleCase(PROFICIENCY_RANK_NAMES[entry?.replacement?.toRank ?? entry?.original?.toRank] ?? String(entry?.replacement?.toRank ?? entry?.original?.toRank ?? '')),
-    downtimeLabel: '1 week',
+    downtimeLabel: game.i18n.localize('PF2E_LEVELER.INTERFACE.ONE_WEEK'),
     sourceLabel: formatOriginalLevelLabel(entry?.fromLevel),
   }));
 
@@ -234,7 +234,7 @@ function buildRetrainingContext(planner, level, levelData) {
 
 function formatOriginalLevelLabel(level) {
   const numericLevel = Number(level);
-  return Number.isFinite(numericLevel) ? `Original Level ${numericLevel}` : 'Original Level Unknown';
+  return Number.isFinite(numericLevel) ? game.i18n.format('PF2E_LEVELER.INTERFACE.ORIGINAL_LEVEL', { level: numericLevel }) : game.i18n.localize('PF2E_LEVELER.INTERFACE.ORIGINAL_LEVEL_UNKNOWN');
 }
 
 export function buildSkillRetrainSources(planner, level) {
@@ -323,14 +323,14 @@ function readSkillRank(entry) {
 
 function formatFeatCategoryLabel(category) {
   const labels = {
-    classFeats: 'Class Feat',
-    skillFeats: 'Skill Feat',
-    generalFeats: 'General Feat',
-    ancestryFeats: 'Ancestry Feat',
-    archetypeFeats: 'Archetype Feat',
-    mythicFeats: 'Mythic Feat',
-    dualClassFeats: 'Dual Class Feat',
-    customFeats: 'Custom Feat',
+    classFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.CLASS_FEAT'),
+    skillFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.SKILL_FEAT'),
+    generalFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.GENERAL_FEAT'),
+    ancestryFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.ANCESTRY_FEAT'),
+    archetypeFeats: game.i18n.localize('PF2E_LEVELER.INTERFACE.ARCHETYPE_FEAT'),
+    mythicFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.MYTHIC_FEAT'),
+    dualClassFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.DUAL_CLASS_FEAT'),
+    customFeats: game.i18n.localize('PF2E_LEVELER.INTERFACE.CUSTOM_FEAT'),
   };
   return labels[category] ?? 'Feat';
 }
@@ -1116,7 +1116,7 @@ async function buildPlannerSpecialChoiceSets(planner, feat, source, parsedChoice
   if (slug === 'additional-lore') {
     special.push({
       flag: 'levelerAdditionalLore',
-      prompt: 'Select a Lore skill.',
+      prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_LORE_SKILL'),
       choiceType: 'lore',
       grantsSkillTraining: true,
       options: [],
@@ -1126,7 +1126,7 @@ async function buildPlannerSpecialChoiceSets(planner, feat, source, parsedChoice
   if (slug === 'multilingual') {
     special.push({
       flag: 'levelerMultilingualLanguage',
-      prompt: 'Select a language.',
+      prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_LANGUAGE'),
       choiceType: 'language',
       options: filterDisallowedForCurrentUser(annotateGuidanceBySlug(getAvailableLanguages(), 'language')).map((entry) => ({
         value: entry.slug,
@@ -1202,7 +1202,7 @@ async function buildFreeHeartBackgroundChoiceSets(planner, feat, source, parsedC
   if (!hasUsableChoiceSet(parsedChoiceSets, FREE_HEART_BACKGROUND_CHOICE_FLAG)) {
     choiceSets.push({
       flag: FREE_HEART_BACKGROUND_CHOICE_FLAG,
-      prompt: 'Select a common background.',
+      prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_COMMON_BACKGROUND'),
       choiceType: 'item',
       syntheticType: 'free-heart-background-choice',
       options,
@@ -1269,7 +1269,7 @@ function buildFreeHeartBackgroundTextSkillChoiceSets(background) {
   if (options.length < 2) return [];
   return [{
     flag: 'backgroundSkill',
-    prompt: 'Select a skill.',
+    prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_SKILL'),
     choiceType: 'skill',
     syntheticType: 'free-heart-background-text-skill-feat',
     grantsSkillTraining: true,
@@ -1337,7 +1337,7 @@ function buildFreeHeartBackgroundSkillFallbackChoiceSets(planner, feat, backgrou
     const flag = `levelerFreeHeartBackgroundSkillFallback${index + 1}`;
     return {
       flag,
-      prompt: 'Select a skill.',
+      prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_SKILL'),
       choiceType: 'skill',
       syntheticType: 'free-heart-background-skill-fallback',
       grantsSkillTraining: true,
@@ -1561,7 +1561,7 @@ async function buildAdvancedMulticlassClassFeatChoiceSet(planner, feat, source, 
   if (options.length === 0) return null;
   return {
     flag: ADVANCED_MULTICLASS_FEAT_CHOICE_FLAG,
-    prompt: `Select a ${ClassRegistry.get(classSlug)?.name ?? classSlug} feat.`,
+    prompt: game.i18n.format('PF2E_LEVELER.INTERFACE.SELECT_CLASS_FEAT', { name: ClassRegistry.get(classSlug)?.name ?? classSlug }),
     choiceType: 'item',
     syntheticType: 'advanced-multiclass-class-feat',
     options,
@@ -1602,7 +1602,7 @@ function buildPlannerLanguageChoiceSet({ rarities = null } = {}) {
   const allowedRarities = rarities instanceof Set ? rarities : null;
   return {
     flag: 'levelerLanguageChoice',
-    prompt: 'Select a language.',
+    prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_LANGUAGE'),
     choiceType: 'language',
     options: filterDisallowedForCurrentUser(annotateGuidanceBySlug(getAvailableLanguages(), 'language'))
       .filter((entry) => !allowedRarities || allowedRarities.has(String(entry.rarity ?? 'common').toLowerCase()))
@@ -2205,7 +2205,7 @@ async function buildPlannerGrantSkillFallbackChoiceSets(planner, item, storedCho
 
   return overlaps.map((skill, index) => ({
     flag: `levelerSkillFallback${index + 1}`,
-    prompt: 'Select a skill.',
+    prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_SKILL'),
     options: skillContext
       .filter((entry) => entry.slug !== skill)
       .filter((entry) => !grantedSkills.filter((value) => value !== skill).includes(entry.slug))
@@ -2369,7 +2369,7 @@ async function buildPlannerSkillFallbackChoiceSets(planner, feat, source) {
     const flag = `levelerSkillFallback${index + 1}`;
     return {
       flag,
-      prompt: 'Select a skill.',
+      prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_SKILL'),
       choiceType: 'skill',
       grantsSkillTraining: true,
       options: buildPlannerSkillFallbackOptions(planner, feat, flag, grantedSkills.filter((entry) => entry !== skill)),

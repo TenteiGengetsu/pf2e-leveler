@@ -305,10 +305,10 @@ describe('applyPlan', () => {
     expect(applySkillRetrains).toHaveBeenCalledWith(actor, plan, 8);
     expect(applyFeatRetrains).toHaveBeenCalledWith(actor, plan, 8);
     expect(ChatMessage.create).toHaveBeenCalledWith(expect.objectContaining({
-      content: expect.stringContaining('Downtime Retraining'),
+      content: expect.stringContaining('PF2E_LEVELER.INTERFACE.DOWNTIME_RETRAINING'),
     }));
     expect(ChatMessage.create).toHaveBeenCalledWith(expect.objectContaining({
-      content: expect.stringContaining('Retrained Feats'),
+      content: expect.stringContaining('PF2E_LEVELER.INTERFACE.RETRAINED_FEATS'),
     }));
     expect(ChatMessage.create).toHaveBeenCalledWith(expect.objectContaining({
       content: expect.stringContaining('Old Feat -> @UUID[Compendium.pf2e.feats-srd.Item.new-feat]{New Feat}'),

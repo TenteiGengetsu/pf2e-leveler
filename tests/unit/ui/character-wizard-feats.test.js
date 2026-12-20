@@ -1393,7 +1393,7 @@ describe('CharacterWizard feat step ancestry filtering', () => {
     expect(context.classGroups).toEqual([
       expect.objectContaining({
         key: 'class',
-        slotLabel: 'Class',
+        slotLabel: 'PF2E_LEVELER.CREATION.STEPS.CLASS',
         selected: expect.objectContaining({ slug: 'animist' }),
         items: [
           expect.objectContaining({ slug: 'bard' }),

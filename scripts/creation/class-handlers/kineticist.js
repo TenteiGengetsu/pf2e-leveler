@@ -5,7 +5,7 @@ export class KineticistHandler extends BaseClassHandler {
     return [
       {
         id: 'kineticGate',
-        label: 'Kinetic Gate',
+        label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.KINETIC_GATE'),
         visible: (data) => !!data.subclass,
       },
     ];
@@ -42,8 +42,8 @@ export class KineticistHandler extends BaseClassHandler {
 
     return {
       gateModes: [
-        { value: 'single-gate', label: 'Single Gate', selected: data.kineticGateMode === 'single-gate' },
-        { value: 'dual-gate', label: 'Dual Gate', selected: data.kineticGateMode === 'dual-gate' },
+        { value: 'single-gate', label: game.i18n.localize('PF2E_LEVELER.CREATION.CHAT.SINGLE_GATE'), selected: data.kineticGateMode === 'single-gate' },
+        { value: 'dual-gate', label: game.i18n.localize('PF2E_LEVELER.CREATION.CHAT.DUAL_GATE'), selected: data.kineticGateMode === 'dual-gate' },
       ],
       secondElementOptions: elementOptions,
       impulseOptions: impulseOptions.map((entry) => ({

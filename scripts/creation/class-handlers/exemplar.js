@@ -3,7 +3,7 @@ import { BaseClassHandler } from './base.js';
 export class ExemplarHandler extends BaseClassHandler {
   getExtraSteps() {
     return [
-      { id: 'ikons', label: 'Ikons', visible: () => true },
+      { id: 'ikons', label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.IKONS'), visible: () => true },
     ];
   }
 

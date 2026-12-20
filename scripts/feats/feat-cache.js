@@ -1,4 +1,5 @@
 import { MODULE_ID } from '../constants.js';
+import { getCachedPackIndex, getCompendiumReadCacheVersion } from '../compendiums/read-cache.js';
 import { warn } from '../utils/logger.js';
 import {
   discoverCompendiumsByCategory,
@@ -30,11 +31,30 @@ const FEAT_ENTRY_ANNOTATIONS = ['sourcePack', 'sourcePackage', 'sourcePackageLab
 
 let cachedFeats = null;
 const indexEntries = new WeakSet();
+let loadingFeats = null;
+let featCacheVersion = -1;
 const RAW_FEAT_DISCOVERY_STORAGE_KEY = `${MODULE_ID}.raw-feat-pack-discovery`;
 
 export async function loadFeats() {
+  const version = getCompendiumReadCacheVersion();
+  if (featCacheVersion !== version) {
+    cachedFeats = null;
+    loadingFeats = null;
+    featCacheVersion = version;
+  }
   if (cachedFeats) return cachedFeats;
+  if (loadingFeats) return loadingFeats;
+  const pending = loadAllFeats().then((feats) => {
+    if (loadingFeats === pending && getCompendiumReadCacheVersion() === version) cachedFeats = feats;
+    return feats;
+  }).finally(() => {
+    if (loadingFeats === pending) loadingFeats = null;
+  });
+  loadingFeats = pending;
+  return pending;
+}
 
+async function loadAllFeats() {
   const keys = await getAdditionalCompendiumKeys();
   const [featGroups, worldFeats] = await Promise.all([
     Promise.all(keys.map((key) => loadCompendiumFeats(key))),
@@ -42,8 +62,7 @@ export async function loadFeats() {
   ]);
   const allFeats = dedupeByUuid([...featGroups.flat(), ...worldFeats]);
 
-  cachedFeats = allFeats;
-  return cachedFeats;
+  return allFeats;
 }
 
 async function getAdditionalCompendiumKeys() {
@@ -143,7 +162,7 @@ function getStorage() {
 async function getPackIndex(pack) {
   if (!pack) return [];
   if (typeof pack.getIndex === 'function') {
-    const index = await pack.getIndex({ fields: ['type', 'system.category'] }).catch(() => null);
+    const index = await getCachedPackIndex(pack, { fields: ['type', 'system.category'] }).catch(() => null);
     if (index) return Array.from(index);
   }
   return Array.from(pack.index ?? []);
@@ -298,11 +317,13 @@ function dedupeByUuid(items) {
 }
 
 export function getCachedFeats() {
+  if (featCacheVersion !== getCompendiumReadCacheVersion()) return [];
   return cachedFeats ?? [];
 }
 
 export function invalidateCache() {
   cachedFeats = null;
+  loadingFeats = null;
 }
 
 function getAllWorldItems() {

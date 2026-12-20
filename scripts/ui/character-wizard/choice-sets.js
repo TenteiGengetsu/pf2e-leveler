@@ -84,7 +84,7 @@ export async function buildFeatChoicesContext(wizard) {
       slot: 'dualClass',
       target: 'dualClass',
       featName: await resolveChoiceSectionName(wizard, wizard.data.dualClassFeat),
-      sourceName: wizard.data.dualClass?.name ?? 'Dual Class',
+      sourceName: wizard.data.dualClass?.name ?? game.i18n.localize('PF2E_LEVELER.SECTIONS.DUAL_CLASS'),
       choiceSets: await hydrateChoiceSets(wizard, wizard.data.dualClassFeat.choiceSets, wizard.data.dualClassFeat.choices ?? {}),
     });
   }
@@ -175,10 +175,17 @@ export function areSkillTrainingChoicesComplete(data) {
     for (const choiceSet of (section.choiceSets ?? [])) {
       if (!isSkillStepChoiceSet(section, choiceSet, data)) continue;
       const value = currentChoices?.[choiceSet.flag];
-      if (typeof value !== 'string' || value === '[object Object]') return false;
+      if (!isCreationChoiceComplete(choiceSet, value)) return false;
     }
   }
   return true;
+}
+
+export function isCreationChoiceComplete(choiceSet, value) {
+  if (typeof value === 'string' && value.trim() && value !== '[object Object]') return true;
+  if (!Number.isInteger(choiceSet.sourceIndex)) return false;
+  return choiceSet.allowNoSelection === true || choiceSet.options?.length === 1
+    || Number.isFinite(value) || (value != null && typeof value === 'object' && !Array.isArray(value));
 }
 
 export function isSkillStepChoiceSet(section, choiceSet, data = null) {
@@ -258,7 +265,7 @@ export async function hydrateChoiceSets(wizard, choiceSets, currentChoices) {
     const enriched = await enrichChoiceOptions(
       wizard,
       rawOptions.filter((_opt, index) => needsEnrichment[index]),
-      { preserveRawValue: shouldPreserveRawChoiceValue(cs) },
+      { skipSlugLookup: Number.isInteger(cs.sourceIndex) },
     );
     let enrichedIndex = 0;
     const options = rawOptions.map((opt, index) => {
@@ -326,6 +333,8 @@ export async function refreshGrantedFeatChoiceSections(wizard) {
     { uuid: wizard.data.background?.uuid, label: wizard.data.background?.name, choiceStep: 'skills' },
     { uuid: wizard.data.class?.uuid, label: wizard.data.class?.name, choiceStep: 'skills' },
     { uuid: wizard.data.dualClass?.uuid, label: wizard.data.dualClass?.name, choiceStep: 'skills' },
+    { uuid: wizard.data.classArchetype?.uuid, label: wizard.data.classArchetype?.name },
+    { uuid: wizard.data.dualClassArchetype?.uuid, label: wizard.data.dualClassArchetype?.name },
     { uuid: wizard.data.subclass?.uuid, label: wizard.data.subclass?.name, skipDirectSection: true, choiceSource: wizard.data.subclass },
     { uuid: wizard.data.dualSubclass?.uuid, label: wizard.data.dualSubclass?.name, skipDirectSection: true, choiceSource: wizard.data.dualSubclass },
     { uuid: wizard.data.ancestryFeat?.uuid, label: wizard.data.ancestryFeat?.name, skipDirectSection: true, choiceSource: wizard.data.ancestryFeat },
@@ -364,7 +373,10 @@ export async function refreshGrantedFeatChoiceSections(wizard) {
     if (!item?.uuid || scannedItems.has(item.uuid)) return;
     scannedItems.add(item.uuid);
 
-    const currentChoices = choiceSource?.choices ?? getGrantedFeatChoiceValues(wizard.data, item.uuid);
+    const currentChoices = {
+      ...getGrantedFeatChoiceValues(wizard.data, item.uuid),
+      ...(choiceSource?.choices ?? {}),
+    };
     let parsedChoiceSets = await parseChoiceSets(wizard, item.system?.rules ?? [], currentChoices, item);
     await maybeAddSyntheticWidespreadFascinationSection(
       wizard,
@@ -376,18 +388,18 @@ export async function refreshGrantedFeatChoiceSections(wizard) {
     if (isAssuranceGrant(item) && inheritedSkillChoiceSet) {
       parsedChoiceSets = constrainAssuranceChoiceSets(parsedChoiceSets, inheritedSkillChoiceSet);
     }
-    const isSubclassSelector = isSubclassSelectionItem(wizard, item, parsedChoiceSets);
-    const isHandlerManagedSelector = isHandlerManagedSelectionItem(wizard, item);
     const isHandlerManagedFocusChoice = isHandlerManagedFocusSpellChoiceSection(wizard, item, parsedChoiceSets);
+    const visibleChoiceSets = parsedChoiceSets.filter((set) => {
+      const rule = item.system?.rules?.[set.sourceIndex];
+      return !isSubclassSelectionRule(wizard, rule) && !isHandlerManagedSelectionRule(wizard, rule);
+    });
 
-    const fullySatisfied = areChoiceSetsSatisfied(parsedChoiceSets, currentChoices);
+    const fullyPreselected = areChoiceSetsSatisfied(visibleChoiceSets, choiceSource?.choices ?? {});
     const shouldPushSection = !skipDirectSection
-      && !isSubclassSelector
-      && !isHandlerManagedSelector
       && !isHandlerManagedFocusChoice
-      && parsedChoiceSets.length > 0
+      && visibleChoiceSets.length > 0
       && !seenSections.has(item.uuid)
-      && !(suppressIfSatisfied && fullySatisfied);
+      && !(suppressIfSatisfied && fullyPreselected);
 
     if (shouldPushSection) {
       seenSections.add(item.uuid);
@@ -396,7 +408,7 @@ export async function refreshGrantedFeatChoiceSections(wizard) {
         featName: item.name,
         sourceName,
         choiceStep,
-        choiceSets: parsedChoiceSets,
+        choiceSets: visibleChoiceSets,
       });
     }
 
@@ -409,10 +421,12 @@ export async function refreshGrantedFeatChoiceSections(wizard) {
 
     for (const rule of item.system?.rules ?? []) {
       if (rule.key !== 'GrantItem' || !rule.uuid) continue;
-      if (!matchesGrantPredicate(rule, wizard)) continue;
-      const granted = await resolveDocument(wizard, rule.uuid);
+      if (!matchesGrantPredicate(rule, wizard, item.system?.rules ?? [], currentChoices)) continue;
+      const grantedUuid = resolveGrantRuleUuid(rule.uuid, currentChoices);
+      if (!grantedUuid) continue;
+      const granted = await resolveDocument(wizard, grantedUuid);
       if (!granted) continue;
-      const preselectedChoices = extractGrantPreselectedChoices(rule);
+      const preselectedChoices = extractGrantPreselectedChoices(rule, currentChoices);
       const grantedChoiceSets = isAssuranceGrant(granted)
         ? await parseChoiceSets(wizard, granted.system?.rules ?? [], preselectedChoices, granted)
         : [];
@@ -507,7 +521,7 @@ async function maybeAddSyntheticWidespreadFascinationSection(
     sourceName,
     choiceSets: [{
       flag: NECROMANCER_WIDESPREAD_FASCINATION_CHOICE_FLAG,
-      prompt: 'Select a grave spell from another grim fascination.',
+      prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_GRAVE_SPELL_FROM_ANOTHER_GRIM_FASCINATION'),
       managedByClassHandler: true,
       options,
     }],
@@ -560,18 +574,14 @@ function isCloisteredClericDoctrine(subclass) {
   return slug === 'cloistered-cleric' || name === 'cloistered cleric';
 }
 
-function isSubclassSelectionItem(wizard, item, parsedChoiceSets) {
-  if (!item || !Array.isArray(parsedChoiceSets) || parsedChoiceSets.length === 0) return false;
-  const subclassTag = wizard.data.class?.subclassTag ?? SUBCLASS_TAGS[wizard.data.class?.slug];
-  if (typeof subclassTag !== 'string' || subclassTag.length === 0) return false;
-
-  const rules = item.system?.rules ?? [];
-  return rules.some((rule) => {
-    if (rule.key !== 'ChoiceSet') return false;
-    if (typeof rule.flag === 'string' && subclassTag.includes(rule.flag)) return true;
-
-    const filters = JSON.stringify(rule?.choices?.filter ?? []);
-    return typeof filters === 'string' && filters.includes(subclassTag);
+function isSubclassSelectionRule(wizard, rule) {
+  if (rule?.key !== 'ChoiceSet') return false;
+  const filters = JSON.stringify(rule.choices?.filter) ?? '';
+  return [wizard.data.class, wizard.data.dualClass].some((entry) => {
+    const tag = entry?.subclassTag ?? SUBCLASS_TAGS[entry?.slug];
+    if (!tag) return false;
+    const flag = typeof rule.flag === 'string' ? rule.flag.replace(/[^a-z0-9]/gi, '').toLowerCase() : '';
+    return filters.includes(tag) || (flag.length >= 3 && tag.replace(/[^a-z0-9]/gi, '').toLowerCase().endsWith(flag));
   });
 }
 
@@ -654,8 +664,8 @@ function isSpellChoiceLikeOption(option) {
   return uuid.includes('.spells');
 }
 
-function isHandlerManagedSelectionItem(wizard, item) {
-  if (!item) return false;
+function isHandlerManagedSelectionRule(wizard, rule) {
+  if (rule?.key !== 'ChoiceSet') return false;
 
   const managedStepIds = new Set(
     wizard.classHandler?.getExtraSteps?.()
@@ -685,13 +695,7 @@ function isHandlerManagedSelectionItem(wizard, item) {
     'sanctification',
   ]);
 
-  const rules = item.system?.rules ?? [];
-  return rules.some((rule) =>
-    rule.key === 'ChoiceSet'
-    && (
-      managedFlags.has(rule.flag)
-      || isHandlerManagedChoiceRule(rule, managedStepIds)
-    ));
+  return managedFlags.has(rule.flag) || isHandlerManagedChoiceRule(rule, managedStepIds);
 }
 
 function isHandlerManagedChoiceRule(rule, managedStepIds) {
@@ -913,6 +917,7 @@ export async function getPendingChoices(wizard) {
 }
 
 export async function parseChoiceSets(wizard, rules, currentChoices = {}, sourceItem = null) {
+  await normalizeNativeChoiceValues(wizard, rules, currentChoices, sourceItem);
   const allRules = [
     ...(rules ?? []),
     ...await buildSyntheticChoiceSetRules(wizard, rules ?? [], currentChoices, sourceItem),
@@ -936,6 +941,10 @@ export async function parseChoiceSets(wizard, rules, currentChoices = {}, source
         prompt,
         options,
       };
+      if (sourceItem && index < (rules?.length ?? 0)) {
+        set.sourceIndex = index;
+        if (rule.allowNoSelection === true) set.allowNoSelection = true;
+      }
       if (shouldAllowAutoTrainedSkillSelection(sourceItem, normalizedRule)) set.allowAutoTrainedSelection = true;
       if (Number.isFinite(valueIfAlreadyTrained)) set.valueIfAlreadyTrained = valueIfAlreadyTrained;
       if (normalizedRule.leveler?.syntheticType) set.syntheticType = normalizedRule.leveler.syntheticType;
@@ -992,6 +1001,46 @@ export function matchesSkillRankPredicate(predicate, skill, rank) {
   return true;
 }
 
+async function normalizeNativeChoiceValues(wizard, rules, currentChoices, sourceItem) {
+  if (!sourceItem?.uuid) return;
+  const data = wizard.data ?? {};
+  const containers = [data.subclass, data.dualSubclass, data.ancestryFeat, data.ancestryParagonFeat,
+    data.classFeat, data.dualClassFeat, data.skillFeat, data.mythicCalling].filter((entry) => entry?.uuid === sourceItem.uuid);
+  const oldSets = [
+    ...containers.flatMap((entry) => entry.choiceSets ?? []),
+    ...(data.grantedFeatSections ?? []).filter((section) => section.slot === sourceItem.uuid)
+      .flatMap((section) => section.choiceSets ?? []),
+  ];
+  for (const [index, rule] of (rules ?? []).entries()) {
+    if (rule.key !== 'ChoiceSet' || !Array.isArray(rule.choices)) continue;
+    const flag = getChoiceSetFlag(rule, index);
+    const saved = currentChoices[flag];
+    if (typeof saved !== 'string' || !saved.startsWith('Compendium.')) continue;
+    if (rule.choices.some((choice) => choice.value === saved)) continue;
+    // Older wizard versions replaced an enum such as "weapon" with the UUID
+    // of an unrelated same-slug item. Recover only one exact native value from
+    // saved option metadata (or the referenced document's slug), never labels.
+    const metadata = oldSets.filter((set) => set.flag === flag).flatMap((set) => set.options ?? [])
+      .filter((option) => option.value === saved || option.uuid === saved);
+    const candidates = metadata.flatMap((option) => [option.rawValue, option.slug]);
+    if (!candidates.some((value) => rule.choices.some((choice) => choice.value === value))) {
+      const previous = await resolveDocument(wizard, saved);
+      candidates.push(previous?.slug ?? previous?.system?.slug);
+    }
+    const matches = rule.choices.filter((choice) =>
+      (typeof choice.value === 'string' && !choice.value.startsWith('Compendium.') || typeof choice.value === 'number')
+      && candidates.includes(choice.value));
+    if (matches.length !== 1) continue;
+    const value = matches[0].value;
+    currentChoices[flag] = value;
+    const direct = data.grantedFeatChoices?.[sourceItem.uuid];
+    const nested = foundry.utils.getProperty(data.grantedFeatChoices ?? {}, sourceItem.uuid);
+    for (const choices of [direct, nested, ...containers.map((entry) => entry.choices)]) {
+      if (choices?.[flag] === saved) choices[flag] = value;
+    }
+  }
+}
+
 function isInternalFixedSkillRankChoiceSet(rule, allRules) {
   if (!/rank$/iu.test(String(rule?.flag ?? ''))) return false;
   if (!Array.isArray(rule?.choices) || rule.choices.length < 2) return false;
@@ -1037,7 +1086,7 @@ async function buildSyntheticChoiceSetRules(wizard, rules, currentChoices, sourc
       ...Array.from({ length: directSkillChoiceCount }, (_entry, index) => ({
         key: 'ChoiceSet',
         flag: `levelerSkillChoice${index + 1}`,
-        prompt: 'Select a skill.',
+        prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_SKILL'),
         choices: { config: 'skills' },
         leveler: {
           syntheticType: 'skill-training-choice',
@@ -1075,7 +1124,7 @@ async function buildSyntheticChoiceSetRules(wizard, rules, currentChoices, sourc
     ...overlaps.map((skill, index) => ({
       key: 'ChoiceSet',
       flag: `levelerSkillFallback${index + 1}`,
-      prompt: 'Select a skill.',
+      prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_SKILL'),
       choices: { config: 'skills' },
       leveler: {
         syntheticType: 'skill-training-fallback',
@@ -1104,7 +1153,7 @@ function buildSyntheticEmbeddedSpellChoiceRules(sourceItem, rules) {
   return Array.from({ length: count }, (_entry, index) => ({
     key: 'ChoiceSet',
     flag: `levelerSpellChoice${index + 1}`,
-    prompt: 'Select a spell.',
+    prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_SPELL'),
     choices: spellUuids.map((uuid) => ({ value: uuid, uuid, type: 'spell' })),
     leveler: {
       syntheticType: 'spell-choice',
@@ -1122,7 +1171,7 @@ function buildSyntheticTraditionCantripChoiceRules(sourceItem, rules) {
   return Array.from({ length: choice.count }, (_entry, index) => ({
     key: 'ChoiceSet',
     flag: `levelerTraditionCantrip${index + 1}`,
-    prompt: 'Select a cantrip.',
+    prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_CANTRIP'),
     choices: {
       itemType: 'spell',
       filter: ['item:type:spell', 'item:trait:cantrip', `item:tradition:${choice.tradition}`],
@@ -1142,7 +1191,7 @@ function buildSyntheticQiSpellChoiceRules(sourceItem, rules) {
   return [{
     key: 'ChoiceSet',
     flag: 'qiSpell',
-    prompt: 'Select a qi spell.',
+    prompt: game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT_A_QI_SPELL'),
     choices: {
       itemType: 'spell',
       filter: [
@@ -1440,9 +1489,8 @@ async function resolveChoiceSetOptions(wizard, rule, currentChoices = {}, source
         .map((c) => normalizeRawChoiceOption(c));
     }
 
-    return enrichChoiceOptions(wizard, validChoices, {
-      preserveRawValue: shouldPreserveRawChoiceValue(rule, sourceItem),
-    });
+    // A native ChoiceSet stores its original enum, even if a feat happens to share its slug.
+    return enrichChoiceOptions(wizard, validChoices, { skipSlugLookup: !!sourceItem?.uuid });
   }
 
   if (isSkillChoiceSet(rule)) {
@@ -1458,9 +1506,10 @@ async function resolveChoiceSetOptions(wizard, rule, currentChoices = {}, source
     return resolveConfigChoiceOptions(rule.choices.config);
   }
 
+  const rawFilter = rule.choices.filter ?? (rule.choices.ownedItems ? rule.choices.predicate : []) ?? [];
   const resolvedFilter = withRulesTextFilters(
     withKineticGateImpulseLevelFilter(
-      resolveChoiceSetFilterPlaceholders(rule.choices.filter ?? [], wizard, currentChoices),
+      resolveChoiceSetFilterPlaceholders(rawFilter, wizard, currentChoices),
       rule,
       sourceItem,
     ),
@@ -1487,8 +1536,7 @@ async function resolveChoiceSetOptions(wizard, rule, currentChoices = {}, source
       if (itemType === 'heritage') return type === 'heritage';
       if (itemType === 'deity') return type === 'deity' || category === 'deity';
       if (itemType === 'classfeature') return category === 'classfeature';
-      if (EXACT_TYPE_CHOICE_ITEM_TYPES.has(itemType)) return type === itemType;
-      return true;
+      return !itemType || type === itemType;
     })
     .filter((item) => matchesChoiceSetFilters(item, resolvedFilter))
     .filter((item) => !promptImpliesCommonAncestry || String(item.rarity ?? 'common').toLowerCase() === 'common')
@@ -1730,10 +1778,17 @@ function shouldSuppressTrainingBadges(sourceItem, rule = {}) {
   return sourceSlug === 'assurance' || sourceName === 'assurance';
 }
 
-function matchesGrantPredicate(rule, wizard) {
+function matchesGrantPredicate(rule, wizard, rules = null, currentChoices = {}) {
   if (!rule?.predicate) return true;
   const actorLevel = wizard?.actor?.system?.details?.level?.value ?? 1;
-  return evaluatePredicate(rule.predicate, actorLevel);
+  if (!rules) return evaluatePredicate(rule.predicate, actorLevel);
+  const values = buildChoiceSetRollOptions(wizard, rules, currentChoices);
+  const rollOptions = new Set(wizard.actor?.getRollOptions?.() ?? []);
+  for (const [key, value] of Object.entries(values)) {
+    if (value === true) rollOptions.add(key);
+    else if (typeof value === 'string' || typeof value === 'number') rollOptions.add(`${key}:${value}`);
+  }
+  return evaluatePredicate(rule.predicate, actorLevel, rollOptions);
 }
 
 function collectAssuranceSelectedSkills(wizard, excludeFlag = null, currentChoices = {}) {
@@ -2147,14 +2202,17 @@ function normalizePropertyChoiceOptions(value) {
   return [];
 }
 
-function extractGrantPreselectedChoices(rule) {
+function extractGrantPreselectedChoices(rule, sourceChoices = null) {
   const rawChoices = rule?.preselectChoices ?? rule?.preselectChoice;
   if (!rawChoices || typeof rawChoices !== 'object') return {};
 
   return Object.fromEntries(
     Object.entries(rawChoices)
       .filter(([, value]) => ['string', 'number'].includes(typeof value))
-      .map(([flag, value]) => [flag, String(value)]),
+      .map(([flag, value]) => [flag, sourceChoices && typeof value === 'string'
+        ? resolveGrantRuleUuid(value, sourceChoices)
+        : String(value)])
+      .filter(([, value]) => typeof value === 'string' && value.length > 0),
   );
 }
 
@@ -2387,10 +2445,6 @@ function isSkillChoiceSet(rule) {
   return filters.includes('item:type:skill');
 }
 
-function shouldPreserveRawChoiceValue(choiceSet, sourceItem = null) {
-  return isRawValueChoiceSet(choiceSet, sourceItem);
-}
-
 export function isRawValueChoiceSet(choiceSet, sourceItem = null) {
   const flag = normalizeChoiceSetIdentity(choiceSet?.flag);
   if (flag === 'specialtycrafting') return true;
@@ -2434,6 +2488,7 @@ function normalizeRawChoiceOption(choice) {
 // Starfinder soldier feat Dance!. Slug lookups only count when every plain-word choice finds an item.
 async function enrichChoiceOptions(wizard, choices, options = {}) {
   const enriched = await Promise.all(choices.map((choice) => enrichChoiceOption(wizard, choice, options)));
+  if (options.skipSlugLookup) return enriched;
   const slugLookups = choices.map((choice) => !hasCompendiumReference(choice));
   if (enriched.every((option, index) => !slugLookups[index] || option.uuid)) return enriched;
 
@@ -2447,7 +2502,7 @@ function hasCompendiumReference(choice) {
     || extractChoiceValue(choice).startsWith('Compendium.');
 }
 
-async function enrichChoiceOption(wizard, choice, { preserveRawValue = false, skipSlugLookup = false } = {}) {
+async function enrichChoiceOption(wizard, choice, { skipSlugLookup = false } = {}) {
   const value = extractChoiceValue(choice);
   const rawLabel = extractChoiceLabel(choice) || value;
   const label = rawLabel && game.i18n.has(rawLabel) ? game.i18n.localize(rawLabel) : rawLabel;
@@ -2467,6 +2522,7 @@ async function enrichChoiceOption(wizard, choice, { preserveRawValue = false, sk
   if (!item) {
     return {
       ...choice,
+      rawValue: choice.value,
       value,
       label: label ?? value,
       uuid: choiceUuid,
@@ -2484,7 +2540,8 @@ async function enrichChoiceOption(wizard, choice, { preserveRawValue = false, sk
 
   return {
     ...choice,
-    value: preserveRawValue && !value.startsWith('Compendium.') ? value : (item.uuid ?? item.slug ?? value),
+    rawValue: choice.value,
+    value: choiceUuid && value && !value.startsWith('Compendium.') ? value : (item.uuid ?? item.slug ?? value),
     label: resolveChoiceOptionLabel(label, item, value, choiceUuid),
     uuid: item.uuid,
     slug: item.slug ?? choice?.slug ?? choiceValue?.slug ?? null,
@@ -2854,6 +2911,7 @@ const CHOICE_SET_TUPLE_FILTER_PATHS = new Set([
   'item:level',
   'item:slug',
   'item:category',
+  'item:group',
   'item:rarity',
   'item:ancestry',
 ]);
@@ -2867,6 +2925,7 @@ const CHOICE_SET_NAMED_FILTER_FIELDS = new Set([
   'level',
   'slug',
   'category',
+  'group',
   'rarity',
   'ancestry',
   'melee',
@@ -2941,6 +3000,8 @@ function resolveChoiceSetFilterOperand(item, operand) {
       return String(item.slug ?? '').toLowerCase();
     case 'category':
       return normalizeChoiceCategory(item.category);
+    case 'group':
+      return String(item.group ?? '').toLowerCase();
     case 'rarity':
       return String(item.rarity ?? 'common').toLowerCase();
     case 'ancestry':
@@ -2991,6 +3052,8 @@ function matchesChoiceSetFilterString(item, filter) {
       return item.slug === value;
     case 'category':
       return normalizeChoiceCategory(item.category) === value.toLowerCase();
+    case 'group':
+      return String(item.group ?? '').toLowerCase() === value.toLowerCase();
     case 'rarity':
       return String(item.rarity ?? 'common').toLowerCase() === value.toLowerCase();
     case 'ancestry':
@@ -3025,13 +3088,15 @@ function normalizeChoiceCandidate(item) {
     rarity: rawSystem?.traits?.rarity ?? 'common',
     level: rawSystem?.level?.value ?? 0,
     category: typeof rawSystem?.category === 'string' ? rawSystem.category : (rawSystem?.category?.value ?? null),
+    group: typeof rawSystem?.group === 'string' ? rawSystem.group : rawSystem?.group?.value ?? null,
     ancestrySlug: rawSystem?.ancestry?.slug ?? null,
     usage: rawSystem?.usage?.value ?? null,
     bulk: rawSystem?.bulk?.value ?? null,
     range: normalizeRangeValue(rawSystem?.range ?? null),
     isRanged: isRangedWeaponData(rawSystem),
     damageTypes: [...new Set(damageTypeEntries.filter((type) => typeof type === 'string' && type.length > 0))],
-    isMagical: !!rawSystem?.traits?.value?.includes?.('magical'),
+    isMagical: typeof item.isMagical === 'boolean' ? item.isMagical
+      : (rawSystem?.traits?.value ?? []).some((trait) => ['magical', 'arcane', 'divine', 'occult', 'primal'].includes(trait)),
   };
 }
 

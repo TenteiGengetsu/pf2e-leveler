@@ -116,8 +116,8 @@ describe('LevelPlanner intelligence boost planner choices', () => {
   it('renders pending partial ability modifiers in boost labels', () => {
     const template = readFileSync('templates/level-planner.hbs', 'utf8');
 
-    expect(template).toContain('{{signed this.mod}}(partial) → {{signed this.newMod}}');
-    expect(template).toContain('{{signed this.mod}}{{#if this.pendingPartial}}(partial){{/if}}');
+    expect(template).toContain("{{signed this.mod}}{{localize 'PF2E_LEVELER.INTERFACE.PARTIAL_BOOST'}} → {{signed this.newMod}}");
+    expect(template).toContain("{{signed this.mod}}{{#if this.pendingPartial}}{{localize 'PF2E_LEVELER.INTERFACE.PARTIAL_BOOST'}}{{/if}}");
     expect(template).not.toContain('+{{this.mod}}');
   });
 

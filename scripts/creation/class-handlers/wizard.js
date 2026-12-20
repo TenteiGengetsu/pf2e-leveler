@@ -17,7 +17,7 @@ export class WizardHandler extends CasterBaseHandler {
   getExtraSteps() {
     return [
       // Runelord trades the thesis for a personal rune.
-      { id: 'thesis', label: 'Arcane Thesis', visible: (data) => !subclassSuppressesFeature(data.subclass, ARCANE_THESIS) },
+      { id: 'thesis', label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.ARCANE_THESIS'), visible: (data) => !subclassSuppressesFeature(data.subclass, ARCANE_THESIS) },
     ];
   }
 

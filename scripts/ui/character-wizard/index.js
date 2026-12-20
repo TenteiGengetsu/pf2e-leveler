@@ -20,7 +20,7 @@ import { captureScrollState, restoreScrollState } from '../shared/scroll-state.j
 import { getCompendiumKeysForCategory } from '../../compendiums/catalog.js';
 import { getAllowedRaritiesForCurrentUser } from '../../access/player-content.js';
 import { createMixedAncestryHeritage, getMixedAncestrySelectedValue, isMixedAncestryHeritageUuid } from '../../heritages/mixed-ancestry.js';
-import { areSkillTrainingChoicesComplete, buildFeatChoicesContext, buildSkillTrainingChoicesContext, buildSubclassChoicesContext, extractChoiceValue, findMatchingChoiceOption, formatChoiceLabel, getPendingChoices, getSelectedChoiceLabels, getSelectedFeatChoiceLabels, getSelectedSubclassChoiceLabels, hydrateChoiceSets, isHandlerManagedFocusSpellChoiceRenderSection, isRawValueChoiceSet, isSkillStepChoiceSet, parseChoiceSets, refreshGrantedFeatChoiceSections, buildMixedAncestryChoiceOptions, getSelectedHandlerChoiceSourceItems } from './choice-sets.js';
+import { areSkillTrainingChoicesComplete, buildFeatChoicesContext, buildSkillTrainingChoicesContext, buildSubclassChoicesContext, extractChoiceValue, findMatchingChoiceOption, formatChoiceLabel, getPendingChoices, getSelectedChoiceLabels, getSelectedFeatChoiceLabels, getSelectedSubclassChoiceLabels, hydrateChoiceSets, isCreationChoiceComplete, isHandlerManagedFocusSpellChoiceRenderSection, isRawValueChoiceSet, isSkillStepChoiceSet, parseChoiceSets, refreshGrantedFeatChoiceSections, buildMixedAncestryChoiceOptions, getSelectedHandlerChoiceSourceItems } from './choice-sets.js';
 import { buildApplyOverlayContext, getApplyPromptRows, getPromptMatchTexts, matchActivePromptRow, normalizePromptText, resolvePromptSelectionLabel } from './apply-overlay.js';
 import { buildSummaryContext } from './summary.js';
 import { buildLanguageContext, buildSelectedLoreSkillContext, buildSkillContext, collectWizardDeitySkillMap, collectFeatLanguageGrants, getBackgroundLoreChoice, getBackgroundLores, getBackgroundTrainedSkills, getLanguageMap, getActiveSkillSlugs, getSelectedSubclassChoiceSkillMap, getResolvedSkillChoiceSlugs, getActiveSkillConfigEntry, normalizeLoreSkillName, parseSubclassLores } from './skills-languages.js';
@@ -143,8 +143,8 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
     this.isApplying = false;
     this.applyProgress = 0;
     this.applyStatus = '';
-    this._applyPromptWatcher = null;
-    this._activeSystemPrompt = null;
+    this._pendingCreationChoice = null;
+    this._creationChoiceSequence = 0;
     this._backgroundSkillFilters = new Set();
     this._backgroundAttributeFilters = new Set();
     this._backgroundSkillFilterLogic = 'or';
@@ -220,6 +220,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
 
   _hasReusableFeatChoiceData(data = this.data) {
     if (!data || typeof data !== 'object') return false;
+    if (data.choiceDataVersion !== 3) return false;
 
     const directFeatContainers = [data.ancestryFeat, data.ancestryParagonFeat, data.classFeat, data.dualClassFeat, data.skillFeat, data.mythicCalling];
 
@@ -458,7 +459,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
       browserStep.backgroundSkillLogic = this._backgroundSkillFilterLogic;
       browserStep.backgroundAttributeLogic = this._backgroundAttributeFilterLogic;
     }
-    const applyOverlay = this.isApplying ? await this._buildApplyOverlayContext() : {};
+    const applyOverlay = this.isApplying && !this._pendingCreationChoice ? await this._buildApplyOverlayContext() : {};
 
     return {
       steps,
@@ -467,6 +468,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
       isApplying: this.isApplying,
       applyProgressPercent: Math.round((this.applyProgress ?? 0) * 100),
       applyStatus: this.applyStatus,
+      pendingCreationChoice: this._pendingCreationChoice,
       isFirst: this.currentStep === 0,
       isLast: this.currentStep === STEPS.length - 1,
       isSummary: this.stepId === 'summary',
@@ -1194,7 +1196,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
       },
       {
         preset,
-        title: `${choiceContainer.featName ?? choiceContainer.name ?? 'Feat Choice'} | ${choiceSet.prompt}`,
+        title: `${choiceContainer.featName ?? choiceContainer.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.FEAT_CHOICE')} | ${choiceSet.prompt}`,
       },
     );
     this._renderPickerInFront(picker);
@@ -1514,7 +1516,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
     const allowedUuids = (choiceSet.options ?? []).map((option) => option?.uuid).filter((uuid) => typeof uuid === 'string' && uuid.startsWith('Compendium.'));
     if (allowedUuids.length === 0) return;
 
-    const title = `${choiceContainer.featName ?? choiceContainer.name ?? 'Spell Choice'} | ${choiceSet.prompt}`;
+    const title = `${choiceContainer.featName ?? choiceContainer.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.SPELL_CHOICE')} | ${choiceSet.prompt}`;
 
     import('../spell-picker.js').then(({ SpellPicker }) => {
       const picker = new SpellPicker(
@@ -1774,21 +1776,32 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
       ui.notifications?.warn(game.i18n.localize('PF2E_LEVELER.REVIEW_REQUEST.APPROVAL_REQUIRED'));
       return;
     }
-    if (this.isApplying) return;
-    const confirmed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: localize('CREATION.CONFIRM_TITLE') },
-      content: `<p>${localize('CREATION.CONFIRM_BODY')}</p>`,
-      modal: true,
-    });
-    if (!confirmed) return;
-
-    let failed = false;
+    if (this.isApplying || this._confirmingApply) return;
+    this._confirmingApply = true;
+    let completed = false;
     try {
+      if (this._featChoiceDataDirty) await this._refreshAllFeatChoiceData();
+      const missingStep = this.visibleSteps.find((step) =>
+        (['subclassChoices', 'featChoices'].includes(step) && !this._isStepComplete(step))
+        || (step === 'skills' && !areSkillTrainingChoicesComplete(this.data)));
+      if (missingStep) {
+        this.currentStep = STEPS.indexOf(missingStep);
+        ui.notifications.warn(localize('CREATION.APPLY_OVERLAY.COMPLETE_CHOICES'));
+        await this.render({ force: true, parts: ['wizard'] });
+        return;
+      }
+      const confirmed = await foundry.applications.api.DialogV2.confirm({
+        window: { title: localize('CREATION.CONFIRM_TITLE') },
+        content: `<p>${localize('CREATION.CONFIRM_BODY')}</p>`,
+        modal: true,
+      });
+      if (!confirmed) return;
+
       this.isApplying = true;
       this.applyProgress = 0.02;
-      this.applyStatus = 'Starting character creation...';
-      this._applyPromptRowsCache = null;
+      this.applyStatus = game.i18n.localize('PF2E_LEVELER.INTERFACE.STARTING_CHARACTER_CREATION');
       this._startApplyPromptWatcher();
+      this._applyPromptRowsCache = null;
       this.render(true);
       this._keepApplyWindowsInFront();
 
@@ -1797,27 +1810,29 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
         this.applyStatus = message;
         this.render(true);
         this._keepApplyWindowsInFront();
-      });
+      }, (choice) => this._requestCreationChoice(choice));
       await saveCreationData(this.actor, this.data);
       ui.notifications.info(localize('CREATION.CREATION_COMPLETE'));
-      this.close();
-
-      const actorLevel = this.actor.system?.details?.level?.value ?? 1;
-      if (actorLevel > 1) {
-        const { LevelPlanner } = await import('../level-planner/index.js');
-        new LevelPlanner(this.actor, { sequentialMode: true, creationHandoff: true }).setFocusAnchor(this._focusAnchorElement).render(true);
-      }
+      completed = true;
     } catch (err) {
       error('Character creation failed', err);
       ui.notifications.error(localize('CREATION.CREATION_FAILED'));
-      failed = true;
     } finally {
       this._stopApplyPromptWatcher();
+      this._confirmingApply = false;
       this.isApplying = false;
       this.applyProgress = 0;
       this.applyStatus = '';
+      this._pendingCreationChoice = null;
+      if (!completed && this.rendered) this.render({ parts: ['wizard'] });
     }
-    if (failed) this.render(true);
+    if (!completed) return;
+    await this.close();
+    const actorLevel = this.actor.system?.details?.level?.value ?? 1;
+    if (actorLevel > 1) {
+      const { LevelPlanner } = await import('../level-planner/index.js');
+      new LevelPlanner(this.actor, { sequentialMode: true, creationHandoff: true }).setFocusAnchor(this._focusAnchorElement).render(true);
+    }
   }
 
   _startApplyPromptWatcher() {
@@ -1830,6 +1845,11 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
       this._activeSystemPrompt = nextPrompt;
       if (this.isApplying) this.render({ parts: ['wizard'] });
     }, 350);
+  }
+
+  async close(options = {}) {
+    if (this.isApplying) return this;
+    return super.close(options);
   }
 
   // The system's choice prompts block creation until answered, so they must stay above the wizard.
@@ -1850,6 +1870,16 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
     this._appsOpenBeforeApply = null;
   }
 
+  _requestCreationChoice(choice) {
+    return new Promise((resolve, reject) => {
+      this._pendingCreationChoice = { ...choice, id: ++this._creationChoiceSequence, resolve };
+      this.render({ force: true, parts: ['wizard'] }).then(() => {
+        this._scheduleFocusAboveActorSheet();
+        this.element?.querySelector('[data-creation-choice]')?.focus();
+      }).catch(reject);
+    });
+  }
+
   _detectActiveSystemPrompt() {
     const openBefore = this._appsOpenBeforeApply ?? new Set();
     const candidates = getOpenApplications()
@@ -1858,6 +1888,15 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
       .map((app) => ({ app, title: String(app.title ?? '').trim() }))
       .filter((entry) => entry.title.length > 0);
     return candidates.at(-1) ?? null;
+  }
+
+  _submitCreationChoice(pending, index) {
+    if (!pending || pending !== this._pendingCreationChoice) return;
+    const choice = index === null ? null : pending.choices[index];
+    if (!choice && (index !== null || !pending.allowNoSelection)) return;
+    this._pendingCreationChoice = null;
+    pending.resolve(choice);
+    this.render({ parts: ['wizard'] });
   }
 
   async _saveAndRender() {
@@ -2098,10 +2137,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
             : null,
         ].filter((section) => (section?.choiceSets?.length ?? 0) > 0);
         return sections.every((section) =>
-          section.choiceSets.every((cs) => {
-            const val = section.choices[cs.flag];
-            return typeof val === 'string' && val !== '[object Object]';
-          }),
+          section.choiceSets.every((cs) => isCreationChoiceComplete(cs, section.choices[cs.flag])),
         );
       }
       case 'featChoices': {
@@ -2118,10 +2154,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
         ].filter((section) => !section.section || !isHandlerManagedFocusSpellChoiceRenderSection(this, section.section));
         return (
           sections.every((section) =>
-            section.choiceSets.every((cs) => {
-              const val = section.choices?.[cs.flag];
-              return typeof val === 'string' && val !== '[object Object]';
-            }),
+            section.choiceSets.every((cs) => isCreationChoiceComplete(cs, section.choices?.[cs.flag])),
           ) && grantsComplete
         );
       }
@@ -2199,7 +2232,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
           const classGroups = [
             {
               key: 'class',
-              slotLabel: 'Class',
+              slotLabel: game.i18n.localize('PF2E_LEVELER.CREATION.STEPS.CLASS'),
               selected: this.data.class ?? null,
               items: allClasses
                 .filter((i) => i.uuid !== this.data.class?.uuid)
@@ -2208,7 +2241,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
             },
             {
               key: 'dualClass',
-              slotLabel: 'Dual Class',
+              slotLabel: game.i18n.localize('PF2E_LEVELER.SECTIONS.DUAL_CLASS'),
               selected: this.data.dualClass ?? null,
               items: allClasses
                 .filter((i) => i.uuid !== this.data.class?.uuid)
@@ -2237,7 +2270,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
             this.data.dualSubclass
               ? {
                   key: 'dualClass',
-                  className: this.data.dualClass?.name ?? 'Dual Class',
+                  className: this.data.dualClass?.name ?? game.i18n.localize('PF2E_LEVELER.SECTIONS.DUAL_CLASS'),
                   selected: this.data.dualSubclass,
                   items: [],
                 }
@@ -2713,7 +2746,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
 
       const classDef = ClassRegistry.get(classEntry.slug);
       const keyAbility = await handler.getKeyAbilityOptions(data, classDef);
-      const label = key === 'dualClass' ? 'Dual Class' : 'Class';
+      const label = key === 'dualClass' ? game.i18n.localize('PF2E_LEVELER.SECTIONS.DUAL_CLASS') : game.i18n.localize('PF2E_LEVELER.CREATION.STEPS.CLASS');
       if (classEntry.slug === 'psychic' && data.subconsciousMind?.keyAbility) {
         this.data.boosts[key] = [data.subconsciousMind.keyAbility];
         buildRow(key, classEntry.name, label, [data.subconsciousMind.keyAbility], [], 0, [], []);
@@ -2951,18 +2984,18 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!dialogClass?.prompt) return;
 
     const result = await dialogClass.prompt({
-      window: { title: 'Configure Grant Choice' },
+      window: { title: game.i18n.localize('PF2E_LEVELER.INTERFACE.CONFIGURE_GRANT_CHOICE') },
       content: `
         <div class="form-group">
-          <label>Kind</label>
+          <label>${game.i18n.localize('PF2E_LEVELER.INTERFACE.KIND')}</label>
           <select name="kind">
-            <option value="formula" ${requirement.kind === 'formula' ? 'selected' : ''}>Formula</option>
-            <option value="item" ${requirement.kind === 'item' ? 'selected' : ''}>Item</option>
-            <option value="spell" ${requirement.kind === 'spell' ? 'selected' : ''}>Spell</option>
+            <option value="formula" ${requirement.kind === 'formula' ? 'selected' : ''}>${game.i18n.localize('PF2E_LEVELER.INTERFACE.FORMULA')}</option>
+            <option value="item" ${requirement.kind === 'item' ? 'selected' : ''}>${game.i18n.localize('PF2E_LEVELER.INTERFACE.ITEM')}</option>
+            <option value="spell" ${requirement.kind === 'spell' ? 'selected' : ''}>${game.i18n.localize('PF2E_LEVELER.SPELLS.CATEGORY_SPELL')}</option>
           </select>
         </div>
         <div class="form-group">
-          <label>Count</label>
+          <label>${game.i18n.localize('PF2E_LEVELER.INTERFACE.COUNT')}</label>
           <input type="number" name="count" min="1" value="1" />
         </div>
       `,
@@ -3137,6 +3170,7 @@ export class CharacterWizard extends HandlebarsApplicationMixin(ApplicationV2) {
       feat.grantedLores = this._parseSubclassLores(item.system?.rules ?? [], item.system?.description?.value ?? '');
     }
     await this._refreshGrantedFeatChoiceSections();
+    this.data.choiceDataVersion = 3;
     this._featChoiceDataDirty = false;
   }
 
@@ -3874,8 +3908,8 @@ function getRemainingGrantSelections(requirement, currentSelections) {
 
 function buildFeatGrantPickerTitle(requirement) {
   const sourceName = String(requirement?.sourceFeatName ?? '').trim();
-  if (!sourceName) return requirement?.kind === 'formula' ? 'Choose Formulas' : 'Choose Granted Items';
-  return `${sourceName}: ${requirement?.kind === 'formula' ? 'Formula' : 'Item'}`;
+  if (!sourceName) return requirement?.kind === 'formula' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.CHOOSE_FORMULAS') : game.i18n.localize('PF2E_LEVELER.INTERFACE.CHOOSE_GRANTED_ITEMS');
+  return `${sourceName}: ${requirement?.kind === 'formula' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.FORMULA') : game.i18n.localize('PF2E_LEVELER.INTERFACE.ITEM')}`;
 }
 
 function buildItemGrantPickerPreset(requirement, { maxLevelCap = null } = {}) {

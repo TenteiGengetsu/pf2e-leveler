@@ -1,4 +1,5 @@
 import { MODULE_ID } from '../constants.js';
+import { getCompendiumReadCacheVersion } from '../compendiums/read-cache.js';
 import { getCompendiumKeysForCategory } from '../compendiums/catalog.js';
 import { loadPackEntries } from '../compendiums/pack-entries.js';
 import { isRarityAllowedForCurrentUser, getAllowedRaritiesForCurrentUser } from '../access/player-content.js';
@@ -927,10 +928,10 @@ export class SpellPicker extends HandlebarsApplicationMixin(ApplicationV2) {
     }
 
     const logicButton = root.querySelector('[data-action="toggleTraitLogic"]');
-    if (logicButton) logicButton.textContent = this.traitLogic === 'and' ? 'AND' : 'OR';
+    if (logicButton) logicButton.textContent = this.traitLogic === 'and' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.AND') : game.i18n.localize('PF2E_LEVELER.INTERFACE.OR');
 
     const modeButton = root.querySelector('[data-action="toggleTraitFilterMode"]');
-    if (modeButton) modeButton.textContent = this.traitFilterMode === 'exclude' ? 'HIDE' : 'SHOW';
+    if (modeButton) modeButton.textContent = this.traitFilterMode === 'exclude' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.HIDE') : game.i18n.localize('PF2E_LEVELER.INTERFACE.SHOW');
 
     const traitChipContainer = root.querySelector('[data-role="selected-trait-chips"]');
     if (traitChipContainer) {
@@ -1505,7 +1506,7 @@ export async function loadSpells() {
     .filter(Boolean)
     .sort()
     .join('|');
-  const signature = `${keys.join('|')}::${worldSignature}`;
+  const signature = `${getCompendiumReadCacheVersion()}::${keys.join('|')}::${worldSignature}`;
   if (cachedSpells && cachedSpellSourceSignature === signature) return cachedSpells;
 
   const allDocs = [];

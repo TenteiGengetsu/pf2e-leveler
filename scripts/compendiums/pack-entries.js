@@ -1,3 +1,5 @@
+import { getCachedPackDocuments, getCachedPackIndex } from './read-cache.js';
+
 // Pickers list whole compendiums. Building every Item document (getDocuments) freezes the client
 // for seconds and keeps thousands of prepared documents alive all session; the index with the
 // fields a picker reads is plain data. Code that needs the real document (apply, rules, sheets)
@@ -7,8 +9,8 @@ const BASE_FIELDS = ['type', 'img', 'flags', '_stats.compendiumSource', 'system.
 
 export async function loadPackEntries(pack, fields = []) {
   if (!pack) return [];
-  if (typeof pack.getIndex !== 'function') return Array.from((await pack.getDocuments?.()) ?? []);
-  const index = await pack.getIndex({ fields: [...new Set([...BASE_FIELDS, ...fields])] });
+  if (typeof pack.getIndex !== 'function') return pack.getDocuments ? Array.from(await getCachedPackDocuments(pack)) : [];
+  const index = await getCachedPackIndex(pack, { fields: [...new Set([...BASE_FIELDS, ...fields])] });
   return Array.from(index, (entry) => toPackEntry(entry, pack));
 }
 

@@ -22,10 +22,10 @@ describe('CharacterWizard cleric extra steps', () => {
 
     const context = await wizard._getStepContext();
 
-    expect(context.stepTitle).toBe('Divine Font');
+    expect(context.stepTitle).toBe('PF2E_LEVELER.CREATION.WIZARD.DIVINE_FONT');
     expect(context.divineFontOptions).toEqual([
-      expect.objectContaining({ value: 'healing', label: 'Healing', selected: false }),
-      expect.objectContaining({ value: 'harmful', label: 'Harmful', selected: false }),
+      expect.objectContaining({ value: 'healing', label: 'PF2E_LEVELER.CREATION.DIVINE_FONT_HEAL', selected: false }),
+      expect.objectContaining({ value: 'harmful', label: 'PF2E_LEVELER.CREATION.DIVINE_FONT_HARM', selected: false }),
     ]);
   });
 

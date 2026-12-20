@@ -58,6 +58,7 @@ export function activateCharacterWizardListeners(wizard, el) {
       const options = await wizard._loadOptionalClassArchetypes(classEntry);
       const item = input.checked ? options.find((option) => option.uuid === input.dataset.uuid) ?? null : null;
       setClassArchetype(wizard.data, item, input.dataset.target);
+      wizard._featChoiceDataDirty = true;
       wizard._saveAndRender();
     });
   });
@@ -67,6 +68,18 @@ export function activateCharacterWizardListeners(wizard, el) {
   el.querySelector('[data-action="prevStep"]')?.addEventListener('click', () => wizard._prevStep());
   el.querySelector('[data-action="nextStep"]')?.addEventListener('click', () => wizard._nextStep());
   el.querySelector('[data-action="applyCreation"]')?.addEventListener('click', () => wizard._apply());
+  const pendingChoice = wizard._pendingCreationChoice;
+  const selectChoice = el.querySelector('[data-creation-choice]');
+  const submitChoice = el.querySelector('[data-action="submitCreationChoice"]');
+  if (pendingChoice && selectChoice?.dataset.creationChoice === String(pendingChoice.id) && submitChoice) {
+    selectChoice.addEventListener('change', () => { submitChoice.disabled = selectChoice.value === ''; });
+    submitChoice.addEventListener('click', () => {
+      if (selectChoice.value !== '') wizard._submitCreationChoice(pendingChoice, Number(selectChoice.value));
+    });
+    el.querySelector('[data-action="skipCreationChoice"]')?.addEventListener('click', () => {
+      wizard._submitCreationChoice(pendingChoice, null);
+    });
+  }
   el.querySelectorAll('[data-action="togglePublication"]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const allPublications = [...el.querySelectorAll('[data-action="togglePublication"]')].map((entry) => entry.dataset.publication);
@@ -89,6 +102,7 @@ export function activateCharacterWizardListeners(wizard, el) {
 
   el.querySelectorAll('[data-action="goToStep"]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (wizard.isApplying) return;
       const step = Number(btn.dataset.step);
       wizard.currentStep = step;
       wizard.render(true);

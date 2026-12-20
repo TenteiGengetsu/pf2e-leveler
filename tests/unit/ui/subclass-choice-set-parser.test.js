@@ -14,6 +14,7 @@ jest.mock('../../../scripts/creation/apply-creation.js', () => ({
 }));
 
 jest.mock('../../../scripts/utils/i18n.js', () => ({
+  ...jest.requireActual('../../../scripts/utils/i18n.js'),
   localize: jest.fn((key) => key),
 }));
 
@@ -84,7 +85,7 @@ describe('CharacterWizard subclass choice-set parsing', () => {
       ...global.game,
       i18n: {
         has: jest.fn(() => false),
-        localize: jest.fn((key) => key),
+        localize: global.game.i18n.localize,
       },
       packs: new Map([
         ['pf2e.classfeatures', {
@@ -7379,6 +7380,19 @@ describe('CharacterWizard subclass choice-set parsing', () => {
 
       expect(choiceSet.options.map((option) => option.value)).toEqual(['acting', 'dance', 'winds']);
       expect(choiceSet.isFeatChoice).toBe(false);
+    });
+
+    it('retains a native enum when an option has a display UUID or collides with an item slug', async () => {
+      const wizard = createWizardWithDanceFeat();
+      const [set] = await parseChoiceSets(wizard, [{
+        key: 'ChoiceSet',
+        flag: 'performanceType',
+        choices: [{ value: 'dance' }, { value: 'acting', uuid: danceFeat.uuid }],
+      }], {}, { uuid: 'Compendium.test.feats.Item.performer' });
+
+      expect(set.options.map((option) => option.value)).toEqual(['dance', 'acting']);
+      expect(set.options[0].uuid).toBeNull();
+      expect(set.options[1].rawValue).toBe('acting');
     });
 
     it('still resolves a choice set whose every value is a feat slug', async () => {

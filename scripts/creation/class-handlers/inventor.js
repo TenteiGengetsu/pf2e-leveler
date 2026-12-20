@@ -5,7 +5,7 @@ export class InventorHandler extends BaseClassHandler {
     return [
       {
         id: 'innovationDetails',
-        label: 'Innovation Details',
+        label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.INNOVATION_DETAILS'),
         visible: (data) => ['weapon-innovation', 'armor-innovation'].includes(data.subclass?.slug),
       },
     ];
@@ -29,8 +29,8 @@ export class InventorHandler extends BaseClassHandler {
       const modifications = await wizard._loadInventorWeaponModifications(data.innovationItem);
       return {
         innovationType: 'weapon',
-        innovationItemLabel: 'Innovation Weapon',
-        innovationModificationLabel: 'Initial Modification',
+        innovationItemLabel: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.INNOVATION_WEAPON'),
+        innovationModificationLabel: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.INITIAL_MODIFICATION'),
         innovationItems: weapons,
         innovationModifications: modifications,
       };
@@ -41,8 +41,8 @@ export class InventorHandler extends BaseClassHandler {
       const modifications = await wizard._loadInventorArmorModifications(data.innovationItem);
       return {
         innovationType: 'armor',
-        innovationItemLabel: 'Innovation Armor',
-        innovationModificationLabel: 'Initial Modification',
+        innovationItemLabel: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.INNOVATION_ARMOR'),
+        innovationModificationLabel: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.INITIAL_MODIFICATION'),
         innovationItems: armor,
         innovationModifications: modifications,
       };

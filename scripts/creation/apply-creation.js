@@ -6,7 +6,7 @@ import { ATTRIBUTES, EQUIPMENT_ITEM_TYPES, MODULE_ID, MIXED_ANCESTRY_CHOICE_FLAG
 import { getCompendiumKeysForCategory } from '../compendiums/catalog.js';
 import { info, warn } from '../utils/logger.js';
 import { capitalize, getCampaignFeatSectionIds, isAncestralParagonEnabled, isMythicEnabled } from '../utils/pf2e-api.js';
-import { format, localize } from '../utils/i18n.js';
+import { format, formatDivineFont, formatSanctification, localize } from '../utils/i18n.js';
 import { findMatchingChoiceOption } from '../ui/character-wizard/choice-sets.js';
 import { getMixedAncestrySelectedValue } from '../heritages/mixed-ancestry.js';
 import { applyFeatGrantEntries } from '../apply/apply-feat-grants.js';
@@ -24,15 +24,20 @@ import { getEquipmentTotalCp, getStartingEquipmentBudgetCp, startingCurrencyFrom
 import { refillFocusPool } from '../utils/focus-pool.js';
 import { isRepeatableFeat } from '../utils/feat-limits.js';
 import { findChoiceRuleByFlag } from '../utils/choice-rule-selection.js';
+import { matchesCreationItemSource, withCreationChoiceSelections } from './choice-preselections.js';
 
-export async function applyCreation(actor, data, onProgress = null) {
+export async function applyCreation(actor, data, onProgress = null, resolveChoice = null) {
+  return withCreationChoiceSelections(actor, data, () => applyCreationData(actor, data, onProgress), resolveChoice);
+}
+
+async function applyCreationData(actor, data, onProgress = null) {
   if (!isMythicEnabled() && data.mythicCalling) data = { ...data, mythicCalling: null };
   info(`Applying character creation for ${actor.name}`);
   const reportProgress = (progress, message) => {
     if (typeof onProgress === 'function') onProgress({ progress, message });
   };
 
-  reportProgress(0.05, 'Applying ancestry, background, and class...');
+  reportProgress(0.05, game.i18n.localize('PF2E_LEVELER.INTERFACE.APPLYING_ANCESTRY_BACKGROUND_AND_CLASS'));
   if (data.ancestry) await applyItem(actor, data.ancestry, 'ancestry', getStoredChoiceSelections(data, data.ancestry.uuid));
   if (data.heritage) await applyItem(actor, data.heritage, 'heritage', getStoredChoiceSelections(data, data.heritage.uuid));
   if (data.background) await applyItem(actor, data.background, 'background', getStoredChoiceSelections(data, data.background.uuid));
@@ -49,10 +54,10 @@ export async function applyCreation(actor, data, onProgress = null) {
   for (const classArchetype of [data.classArchetype, data.dualClassArchetype].filter((entry) => entry?.uuid)) {
     await applyItem(actor, classArchetype, 'class archetype', getStoredChoiceSelections(data, classArchetype.uuid));
   }
-  reportProgress(0.28, 'Waiting for the PF2E system to finish initializing items...');
+  reportProgress(0.28, game.i18n.localize('PF2E_LEVELER.INTERFACE.WAITING_FOR_THE_PF2E_SYSTEM_TO_FINISH_INITIALIZING_ITEMS'));
   await waitForSystem();
 
-  reportProgress(0.42, 'Applying boosts, languages, and skills...');
+  reportProgress(0.42, game.i18n.localize('PF2E_LEVELER.INTERFACE.APPLYING_BOOSTS_LANGUAGES_AND_SKILLS'));
   await applyBoosts(actor, data);
   await applyLanguages(actor, data);
   await applyDeitySkill(actor, data);
@@ -66,7 +71,7 @@ export async function applyCreation(actor, data, onProgress = null) {
     await actor.update(updates);
   }
 
-  reportProgress(0.58, 'Applying lore and level 1 feats...');
+  reportProgress(0.58, game.i18n.localize('PF2E_LEVELER.INTERFACE.APPLYING_LORE_AND_LEVEL_1_FEATS'));
   await applyLores(actor, data);
 
   if (data.ancestryFeat) await applyFeat(actor, data.ancestryFeat, 'ancestry', 1);
@@ -76,7 +81,7 @@ export async function applyCreation(actor, data, onProgress = null) {
   if (data.skillFeat) await applyFeat(actor, data.skillFeat, 'skill', 1);
   if (data.mythicCalling) await applyFeat(actor, data.mythicCalling, 'mythic-calling', 1);
 
-  reportProgress(0.72, 'Waiting for PF2E class option prompts...');
+  reportProgress(0.72, game.i18n.localize('PF2E_LEVELER.INTERFACE.APPLYING_CLASS_OPTIONS_AND_GRANTED_ITEMS'));
   await applySelectedItems(actor, data);
   await applySelectedFormulas(actor, data);
   await applyCreationFeatGrants(actor, data);
@@ -86,15 +91,15 @@ export async function applyCreation(actor, data, onProgress = null) {
   await applyEquipment(actor, data);
 
   // Class-specific apply (spellcasting, focus spells, deity, divine font, etc.)
-  reportProgress(0.86, 'Finalizing class-specific features...');
+  reportProgress(0.86, game.i18n.localize('PF2E_LEVELER.INTERFACE.FINALIZING_CLASS_SPECIFIC_FEATURES'));
   await handler.applyExtras(actor, data);
   if (data.dualClass?.slug) {
     await dualHandler.applyExtras(actor, dualClassData);
   }
 
-  reportProgress(0.97, 'Creating summary message...');
+  reportProgress(0.97, game.i18n.localize('PF2E_LEVELER.INTERFACE.CREATING_SUMMARY_MESSAGE'));
   await createCreationMessage(actor, data);
-  reportProgress(1, 'Character creation complete.');
+  reportProgress(1, game.i18n.localize('PF2E_LEVELER.INTERFACE.CHARACTER_CREATION_COMPLETE'));
 
   info(`Character creation complete for ${actor.name}`);
 }
@@ -150,7 +155,8 @@ export async function applyItem(actor, entry, type, choices = {}) {
     return;
   }
   const itemData = foundry.utils.deepClone(item.toObject());
-  applyStoredChoices(itemData, choices);
+  itemData._stats = { ...itemData._stats, compendiumSource: item.uuid };
+  applyStoredChoices(itemData, choices, entry.choiceSets ?? []);
   await preventDuplicateFeatGrants(itemData);
   await actor.createEmbeddedDocuments('Item', [itemData]);
 }
@@ -173,7 +179,8 @@ async function applyClassItems(actor, data) {
     }
 
     const resolvedItemData = foundry.utils.deepClone(item.toObject());
-    applyStoredChoices(resolvedItemData, getStoredChoiceSelections(data, entry.uuid));
+    resolvedItemData._stats = { ...resolvedItemData._stats, compendiumSource: item.uuid };
+    applyStoredChoices(resolvedItemData, getStoredChoiceSelections(data, entry.uuid), entry.choiceSets ?? []);
     if (ATTRIBUTES.includes(keyAbility)) {
       resolvedItemData.system ??= {};
       resolvedItemData.system.keyAbility ??= {};
@@ -242,9 +249,10 @@ async function applyFeat(actor, entry, group, level) {
   const item = await fromUuid(entry.uuid).catch(() => null);
   if (!item) return;
   const itemData = foundry.utils.deepClone(item.toObject());
+  itemData._stats = { ...itemData._stats, compendiumSource: item.uuid };
   itemData.system.location = group === 'mythic-calling' ? group : `${group}-${level}`;
   itemData.system.level = { ...itemData.system.level, taken: level };
-  applyStoredChoices(itemData, entry.choices ?? {});
+  applyStoredChoices(itemData, entry.choices ?? {}, entry.choiceSets ?? []);
   await preventDuplicateFeatGrants(itemData);
   if (group === 'mythic-calling') {
     const existing = getActorItems(actor).find((owned) => owned.type === 'feat' && (
@@ -252,7 +260,7 @@ async function applyFeat(actor, entry, group, level) {
     ));
     if (existing) {
       const existingData = typeof existing.toObject === 'function' ? foundry.utils.deepClone(existing.toObject()) : itemData;
-      applyStoredChoices(existingData, entry.choices ?? {});
+      applyStoredChoices(existingData, entry.choices ?? {}, entry.choiceSets ?? []);
       await existing.update({
         'system.location': group,
         'system.level.taken': level,
@@ -941,6 +949,7 @@ function actorHasItemSource(actor, uuid) {
   const items = Array.isArray(actor?.items) ? actor.items : Array.isArray(actor?.items?.contents) ? actor.items.contents : [];
 
   return items.some((item) => {
+    if (matchesCreationItemSource(actor, item, uuid)) return true;
     const sourceId = item?.sourceId ?? item?.flags?.core?.sourceId ?? item?._stats?.compendiumSource ?? null;
     return sourceId === uuid || item?.uuid === uuid;
   });
@@ -1222,7 +1231,7 @@ function isStoredSpellChoiceSet(choiceSet) {
   if (choiceSet?.flag === 'devotionSpell') return true;
   if (String(choiceSet?.choices?.itemType ?? '').toLowerCase() === 'spell') return true;
 
-  const filterText = JSON.stringify(choiceSet?.choices?.filter ?? []).toLowerCase();
+  const filterText = (JSON.stringify(choiceSet?.choices?.filter) ?? '').toLowerCase();
   if (filterText.includes('item:type:spell')) return true;
 
   const options = choiceSet?.options ?? [];
@@ -1407,17 +1416,17 @@ async function createCreationMessage(actor, data) {
   if (data.sanctification) {
     const handler = getClassHandler(data.class?.slug);
     const sanctStep = handler.getExtraSteps().find((s) => s.id === 'sanctification');
-    const sanctLabel = sanctStep?.label ?? 'Sanctification';
+    const sanctLabel = sanctStep?.label ?? game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.SANCTIFICATION');
     classChoices.push({
       label: sanctLabel,
-      value: data.sanctification === 'none' ? localize('CREATION.CHAT.NONE') : capitalize(data.sanctification),
+      value: formatSanctification(data.sanctification),
     });
   }
   if (data.divineFont) {
     const handler = getClassHandler(data.class?.slug);
     const fontStep = handler.getExtraSteps().find((s) => s.id === 'divineFont');
-    const fontLabel = fontStep?.label ?? 'Divine Font';
-    classChoices.push({ label: fontLabel, value: formatDivineFontValue(data.divineFont) });
+    const fontLabel = fontStep?.label ?? game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.DIVINE_FONT');
+    classChoices.push({ label: fontLabel, value: formatDivineFont(data.divineFont) });
   }
   if (classChoices.length) {
     sections.push(buildChatRowsSection(localize('CREATION.CHAT.CHOICES'), classChoices));
@@ -1515,12 +1524,6 @@ async function createCreationMessage(actor, data) {
     if (user.isGM || actor.testUserPermission(user, 'OWNER')) whisper.push(user.id);
   }
   await ChatMessage.create({ content, speaker: { alias: actor.name }, whisper });
-}
-
-function formatDivineFontValue(value) {
-  if (value === 'healing') return 'Healing';
-  if (value === 'harmful') return 'Harmful';
-  return capitalize(value);
 }
 
 async function getSelectedSubclassChoiceLabels(subclass) {

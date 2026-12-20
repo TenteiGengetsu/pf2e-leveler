@@ -1,3 +1,4 @@
+import { formatDivineFont, formatSanctification } from '../../utils/i18n.js';
 import { ClassRegistry } from '../../classes/registry.js';
 import { getRunicRepertoireAtLevel } from '../../classes/runesmith.js';
 import { getCreationLoreSkillNames } from '../../creation/creation-model.js';
@@ -39,10 +40,10 @@ export async function buildSummaryContext(wizard) {
   const subclassSummaryLabel = subclassParts.join(' + ') || null;
   const sanctStep = wizard.classHandler.getExtraSteps().find((s) => s.id === 'sanctification');
   const fontStep = wizard.classHandler.getExtraSteps().find((s) => s.id === 'divineFont');
-  const sanctLabel = sanctStep?.label ?? 'Sanctification';
-  const fontLabel = fontStep?.label ?? 'Divine Font';
-  const sanctValue = formatSanctificationValue(wizard.data.sanctification);
-  const fontValue = formatCapitalizedValue(wizard.data.divineFont);
+  const sanctLabel = sanctStep?.label ?? game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.SANCTIFICATION');
+  const fontLabel = fontStep?.label ?? game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.DIVINE_FONT');
+  const sanctValue = formatSanctification(wizard.data.sanctification);
+  const fontValue = formatDivineFont(wizard.data.divineFont);
   const runicRepertoireReminders = [wizard.data.class, wizard.data.dualClass]
     .flatMap((selectedClass) => {
       const definition = ClassRegistry.get(selectedClass?.slug);
@@ -74,7 +75,7 @@ export async function buildSummaryContext(wizard) {
     ikonsSummary: wizard.data.ikons ?? [],
     innovationItemLabel: wizard.data.innovationItem?.name ?? null,
     innovationModificationLabel: wizard.data.innovationModification?.name ?? null,
-    kineticGateModeLabel: wizard.data.kineticGateMode === 'dual-gate' ? 'Dual Gate' : wizard.data.kineticGateMode === 'single-gate' ? 'Single Gate' : null,
+    kineticGateModeLabel: wizard.data.kineticGateMode === 'dual-gate' ? game.i18n.localize('PF2E_LEVELER.CREATION.CHAT.DUAL_GATE') : wizard.data.kineticGateMode === 'single-gate' ? game.i18n.localize('PF2E_LEVELER.CREATION.CHAT.SINGLE_GATE') : null,
     secondElementLabel: wizard.data.secondElement?.name ?? null,
     kineticImpulsesSummary: wizard.data.kineticImpulses ?? [],
     subconsciousMindLabel: wizard.data.subconsciousMind?.name ?? null,
@@ -91,17 +92,4 @@ export async function buildSummaryContext(wizard) {
       ? `${wizard.data.dualClass.name} Class Feat`
       : 'Dual Class Feat',
   };
-}
-
-function formatSanctificationValue(value) {
-  if (!value) return null;
-  if (value === 'none') return 'None';
-  return formatCapitalizedValue(value);
-}
-
-function formatCapitalizedValue(value) {
-  if (!value) return null;
-  if (value === 'healing') return 'Healing';
-  if (value === 'harmful') return 'Harmful';
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }

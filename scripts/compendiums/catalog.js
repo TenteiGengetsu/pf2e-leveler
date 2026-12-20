@@ -1,4 +1,5 @@
 import { EQUIPMENT_ITEM_TYPES, MODULE_ID } from '../constants.js';
+import { getCachedPackIndex } from './read-cache.js';
 import { getAllowedCompendiumKeysForCurrentUser } from '../access/player-content.js';
 import {
   getDefaultPackKeysForCategory,
@@ -179,7 +180,7 @@ export async function migrateLegacyFeatCompendiumsSetting() {
 async function getPackIndex(pack) {
   if (!pack) return [];
   if (typeof pack.getIndex === 'function') {
-    const index = await pack.getIndex({ fields: ['type', 'system.category', 'system.traits.otherTags'] }).catch(() => null);
+    const index = await getCachedPackIndex(pack, { fields: ['type', 'system.category', 'system.traits.otherTags'] }).catch(() => null);
     if (index) return Array.from(index);
   }
   return Array.from(pack.index ?? []);

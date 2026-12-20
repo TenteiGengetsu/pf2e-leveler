@@ -119,6 +119,47 @@ const ABILITY_LIST_PATTERN = new RegExp(
   'i',
 );
 
+const CHINESE_ABILITIES = {
+  力量: 'str', 敏捷: 'dex', 体质: 'con', 體質: 'con',
+  智力: 'int', 感知: 'wis', 魅力: 'cha',
+};
+
+// Only parse complete attribute clauses. Numbers in narrative text are not prerequisites.
+function parseChineseAbilities(text) {
+  const normalized = text.normalize('NFKC').replace(/−/g, '-').replace(/\s+/gu, '')
+    .replace(/(?:或更高|及以上|以上)(?=[,;、或和且与與]|$)/gu, '');
+  const parts = normalized.split(/(或者|或是|或|以及|并且|並且|且|和|与|與|及|[,;、])/u);
+  const leaves = [];
+  let threshold = null;
+  for (let i = parts.length - 1; i >= 0; i -= 2) {
+    const match = /^(.{2})(?:属性|屬性)?(?:调整值|調整值|修正值|值)?(?:均|都)?(?:至少为|至少為|至少|为|為|>=|≥|:)?([+-]?\d+)?$/u.exec(parts[i]);
+    const ability = match && CHINESE_ABILITIES[match[1]];
+    if (!ability) return null;
+    // A shared final threshold applies to each name in "力量或敏捷 +2".
+    if (match[2]) threshold = match[2];
+    if (!threshold) return null;
+    leaves.unshift({
+      kind: 'leaf', type: 'ability', ability, minValue: Number(threshold),
+      isModifier: /^[+-]/.test(threshold), text: parts[i] + (match[2] ? '' : threshold),
+    });
+  }
+  if (leaves.length === 1) return { ...leaves[0], text };
+  const groups = [[leaves[0]]];
+  for (let i = 1; i < leaves.length; i++) {
+    const join = parts[2 * i - 1];
+    if (join.startsWith('或') || (join === '、' && normalized.includes('或'))) {
+      groups.at(-1).push(leaves[i]);
+    } else {
+      groups.push([leaves[i]]);
+    }
+  }
+  const children = groups.map((group) => group.length === 1 ? group[0] : {
+    kind: 'any', text: group.map((leaf) => leaf.text).join('或'), children: group,
+  });
+  return groups.length === 1 ? { ...children[0], text } : { kind: 'all', text, children };
+}
+
+
 const LEVEL_PATTERN = /(\d+)(?:st|nd|rd|th)\s+level/i;
 const CLASS_HP_PATTERN =
   /class granting no more hit points per level than\s+(\d+)\s*\+\s*your\s+constitution\s+modifier/i;
@@ -334,6 +375,10 @@ export function parsePrerequisite(text) {
 
   const trimmed = text.trim();
   const baseText = stripTrailingParenthetical(trimmed);
+  if (/^[力量敏体體智感魅]/u.test(baseText)) {
+    const chinese = parseChineseAbilities(baseText);
+    if (chinese) return { ...chinese, text: trimmed };
+  }
 
   if (ASSURANCE_SAME_SKILL_PATTERN.test(baseText)) {
     return { type: 'assuranceRecallKnowledgeSkill', text: trimmed };
@@ -446,7 +491,7 @@ export function parsePrerequisiteNode(text) {
   const atomicUnknown = tryParseAtomicUnknownNode(normalized);
   if (atomicUnknown) return atomicUnknown;
 
-  const andClauses = splitClauses(normalized, ';');
+  const andClauses = splitClauses(normalized.replace(/；/gu, ';'), ';');
   if (andClauses.length > 1) {
     return {
       kind: 'all',

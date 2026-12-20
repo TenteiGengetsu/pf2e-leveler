@@ -1760,18 +1760,18 @@ export class LevelPlanner extends HandlebarsApplicationMixin(ApplicationV2) {
         <div class="form-group">
           <label>${game.i18n?.localize?.('PF2E_LEVELER.UI.TRADITION') ?? 'Tradition'}</label>
           <select name="entry-tradition">
-            <option value="arcane">Arcane</option>
-            <option value="divine">Divine</option>
-            <option value="occult">Occult</option>
-            <option value="primal">Primal</option>
+            <option value="arcane">${game.i18n.localize('PF2E_LEVELER.INTERFACE.ARCANE')}</option>
+            <option value="divine">${game.i18n.localize('PF2E_LEVELER.INTERFACE.DIVINE')}</option>
+            <option value="occult">${game.i18n.localize('PF2E_LEVELER.INTERFACE.OCCULT')}</option>
+            <option value="primal">${game.i18n.localize('PF2E_LEVELER.INTERFACE.PRIMAL')}</option>
           </select>
         </div>
         <div class="form-group">
           <label>${game.i18n?.localize?.('PF2E_LEVELER.UI.SPELLCASTING_TYPE') ?? 'Spellcasting Type'}</label>
           <select name="entry-prepared">
-            <option value="prepared">Prepared</option>
-            <option value="spontaneous">Spontaneous</option>
-            <option value="innate">Innate</option>
+            <option value="prepared">${game.i18n.localize('PF2E_LEVELER.INTERFACE.PREPARED_CASTER')}</option>
+            <option value="spontaneous">${game.i18n.localize('PF2E_LEVELER.INTERFACE.SPONTANEOUS')}</option>
+            <option value="innate">${game.i18n.localize('PF2E_LEVELER.INTERFACE.INNATE')}</option>
           </select>
         </div>
         <div class="form-group">
@@ -1907,16 +1907,16 @@ export class LevelPlanner extends HandlebarsApplicationMixin(ApplicationV2) {
   async _openFeatRetrainPicker() {
     const sources = this._getFeatRetrainSources();
     if (sources.length === 0) {
-      ui.notifications?.warn?.('No owned feats available to retrain.');
+      ui.notifications?.warn?.(game.i18n.localize('PF2E_LEVELER.INTERFACE.NO_OWNED_FEATS_AVAILABLE_TO_RETRAIN'));
       return;
     }
 
     const source = await this._promptRetrainSource({
-      title: 'Downtime Retraining: Feat',
+      title: game.i18n.localize('PF2E_LEVELER.INTERFACE.DOWNTIME_RETRAINING_FEAT'),
       name: 'feat',
       sources,
       getLabel: (entry) => entry.original.name,
-      getMeta: (entry) => `${formatFeatCategoryLabel(entry.category)} - Original Level ${entry.fromLevel} - 1 week`,
+      getMeta: (entry) => `${formatFeatCategoryLabel(entry.category)} - ${game.i18n.format('PF2E_LEVELER.INTERFACE.ORIGINAL_LEVEL', { level: entry.fromLevel })} - ${game.i18n.localize('PF2E_LEVELER.INTERFACE.ONE_WEEK')}`,
       getIcon: (entry) => entry.original.img,
       getGroupLabel: (entry) => formatFeatCategoryLabel(entry.category),
     });
@@ -2046,16 +2046,16 @@ export class LevelPlanner extends HandlebarsApplicationMixin(ApplicationV2) {
   async _openSkillRetrainPicker() {
     const sources = this._getSkillRetrainSources();
     if (sources.length === 0) {
-      ui.notifications?.warn?.('No skill increases available to retrain.');
+      ui.notifications?.warn?.(game.i18n.localize('PF2E_LEVELER.INTERFACE.NO_SKILL_INCREASES_AVAILABLE_TO_RETRAIN'));
       return;
     }
 
     const source = await this._promptRetrainSource({
-      title: 'Downtime Retraining: Skill Increase',
+      title: game.i18n.localize('PF2E_LEVELER.INTERFACE.DOWNTIME_RETRAINING_SKILL_INCREASE'),
       name: 'skillSource',
       sources,
       getLabel: (entry) => humanizeSkillSlug(entry.skill),
-      getMeta: (entry) => `${titleCase(PROFICIENCY_RANK_NAMES[entry.toRank] ?? entry.toRank)} - Original Level ${entry.fromLevel} - 1 week`,
+      getMeta: (entry) => `${titleCase(PROFICIENCY_RANK_NAMES[entry.toRank] ?? entry.toRank)} - ${game.i18n.format('PF2E_LEVELER.INTERFACE.ORIGINAL_LEVEL', { level: entry.fromLevel })} - ${game.i18n.localize('PF2E_LEVELER.INTERFACE.ONE_WEEK')}`,
       getGroupLabel: (entry) => titleCase(PROFICIENCY_RANK_NAMES[entry.toRank] ?? entry.toRank),
     });
     if (!source) return;
@@ -2104,7 +2104,7 @@ export class LevelPlanner extends HandlebarsApplicationMixin(ApplicationV2) {
     const { choiceSets, fallbacks } = await buildInitialSkillChoiceSetsAndFallbacks(this);
 
     const result = await dialogClass.prompt({
-      window: { title: 'Starting Skill Training' },
+      window: { title: game.i18n.localize('PF2E_LEVELER.INTERFACE.STARTING_SKILL_TRAINING') },
       content: buildImportedInitialSkillDialogContent({
         choices: buildImportedInitialSkillContext(this),
         count: summary.importedInitialSkillCount,
@@ -2139,7 +2139,7 @@ export class LevelPlanner extends HandlebarsApplicationMixin(ApplicationV2) {
       window: { title },
       content: buildRetrainChoiceContent({
         name,
-        searchPlaceholder: 'Search original choices',
+        searchPlaceholder: game.i18n.localize('PF2E_LEVELER.INTERFACE.SEARCH_ORIGINAL_CHOICES'),
         choices: sources.map((entry, index) => ({
           value: String(index),
           label: getLabel(entry),
@@ -2189,15 +2189,15 @@ export class LevelPlanner extends HandlebarsApplicationMixin(ApplicationV2) {
       })
       .filter((choice) => choice.toRank > choice.fromRank);
     if (choices.length === 0) {
-      ui.notifications?.warn?.('No eligible replacement skills available.');
+      ui.notifications?.warn?.(game.i18n.localize('PF2E_LEVELER.INTERFACE.NO_ELIGIBLE_REPLACEMENT_SKILLS_AVAILABLE'));
       return null;
     }
 
     return dialogClass.prompt({
-      window: { title: 'Choose Replacement Skill' },
+      window: { title: game.i18n.localize('PF2E_LEVELER.INTERFACE.CHOOSE_REPLACEMENT_SKILL') },
       content: buildRetrainChoiceContent({
         name: 'skill',
-        searchPlaceholder: 'Search replacement skills',
+        searchPlaceholder: game.i18n.localize('PF2E_LEVELER.INTERFACE.SEARCH_REPLACEMENT_SKILLS'),
         choices,
       }),
       ok: {
@@ -2939,18 +2939,18 @@ export class LevelPlanner extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!dialogClass?.prompt) return;
 
     const result = await dialogClass.prompt({
-      window: { title: 'Configure Grant Choice' },
+      window: { title: game.i18n.localize('PF2E_LEVELER.INTERFACE.CONFIGURE_GRANT_CHOICE') },
       content: `
         <div class="form-group">
-          <label>Kind</label>
+          <label>${game.i18n.localize('PF2E_LEVELER.INTERFACE.KIND')}</label>
           <select name="kind">
-            <option value="formula" ${requirement.kind === 'formula' ? 'selected' : ''}>Formula</option>
-            <option value="item" ${requirement.kind === 'item' ? 'selected' : ''}>Item</option>
-            <option value="spell" ${requirement.kind === 'spell' ? 'selected' : ''}>Spell</option>
+            <option value="formula" ${requirement.kind === 'formula' ? 'selected' : ''}>${game.i18n.localize('PF2E_LEVELER.INTERFACE.FORMULA')}</option>
+            <option value="item" ${requirement.kind === 'item' ? 'selected' : ''}>${game.i18n.localize('PF2E_LEVELER.INTERFACE.ITEM')}</option>
+            <option value="spell" ${requirement.kind === 'spell' ? 'selected' : ''}>${game.i18n.localize('PF2E_LEVELER.SPELLS.CATEGORY_SPELL')}</option>
           </select>
         </div>
         <div class="form-group">
-          <label>Count</label>
+          <label>${game.i18n.localize('PF2E_LEVELER.INTERFACE.COUNT')}</label>
           <input type="number" name="count" min="1" value="1" />
         </div>
       `,
@@ -3172,8 +3172,8 @@ function getRemainingGrantSelections(requirement, currentSelections) {
 
 function buildFeatGrantPickerTitle(requirement) {
   const sourceName = String(requirement?.sourceFeatName ?? '').trim();
-  if (!sourceName) return requirement?.kind === 'formula' ? 'Choose Formulas' : 'Choose Granted Items';
-  return `${sourceName}: ${requirement?.kind === 'formula' ? 'Formula' : 'Item'}`;
+  if (!sourceName) return requirement?.kind === 'formula' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.CHOOSE_FORMULAS') : game.i18n.localize('PF2E_LEVELER.INTERFACE.CHOOSE_GRANTED_ITEMS');
+  return `${sourceName}: ${requirement?.kind === 'formula' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.FORMULA') : game.i18n.localize('PF2E_LEVELER.INTERFACE.ITEM')}`;
 }
 
 function buildItemGrantPickerPreset(requirement, { maxLevelCap = null } = {}) {
@@ -3279,14 +3279,14 @@ function getActorFeatLocation(item) {
 
 function formatFeatCategoryLabel(category) {
   const labels = {
-    classFeats: 'Class Feat',
-    skillFeats: 'Skill Feat',
-    generalFeats: 'General Feat',
-    ancestryFeats: 'Ancestry Feat',
-    archetypeFeats: 'Archetype Feat',
-    mythicFeats: 'Mythic Feat',
-    dualClassFeats: 'Dual Class Feat',
-    customFeats: 'Custom Feat',
+    classFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.CLASS_FEAT'),
+    skillFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.SKILL_FEAT'),
+    generalFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.GENERAL_FEAT'),
+    ancestryFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.ANCESTRY_FEAT'),
+    archetypeFeats: game.i18n.localize('PF2E_LEVELER.INTERFACE.ARCHETYPE_FEAT'),
+    mythicFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.MYTHIC_FEAT'),
+    dualClassFeats: game.i18n.localize('PF2E_LEVELER.SECTIONS.DUAL_CLASS_FEAT'),
+    customFeats: game.i18n.localize('PF2E_LEVELER.INTERFACE.CUSTOM_FEAT'),
   };
   return labels[category] ?? 'Feat';
 }
@@ -3363,7 +3363,7 @@ function buildImportedInitialSkillDialogContent({ choices, count, limit, choiceS
       <div class="imported-initial-skills-dialog__header">
         <div class="imported-initial-skills-dialog__title">
           <i class="section-header__icon fa-solid fa-graduation-cap"></i>
-          Starting Skill Training
+          ${game.i18n.localize('PF2E_LEVELER.INTERFACE.STARTING_SKILL_TRAINING')}
         </div>
         <div class="imported-initial-skills-dialog__count">
           <span data-imported-initial-skill-count>${escapeHtml(count)}</span>${limit > 0 ? `/${escapeHtml(limit)}` : ''}
@@ -3400,7 +3400,7 @@ function buildInitialSkillChoiceSetSections(choiceSets) {
             ${escapeHtml(choiceSet.prompt)}
           </label>
           <select name="initialSkillChoice_${escapeHtml(choiceSet.flag)}" class="imported-initial-skill-choice-set__select" data-initial-skill-choice-flag="${escapeHtml(choiceSet.flag)}" ${choiceSet.isFallback ? 'data-initial-skill-choice-fallback="true"' : ''}>
-            <option value="">-- Select --</option>
+            <option value="">${game.i18n.localize('PF2E_LEVELER.INTERFACE.SELECT')}</option>
             ${optionsHtml}
           </select>
         </div>
@@ -3685,7 +3685,7 @@ function getRankName(rank) {
 
 function normalizeRetrainMeta(value) {
   return String(value ?? '')
-    .replace(/[^\x20-\x7E]+/gu, ' - ')
+    .replace(/[–—•·]+/gu, ' - ')
     .replace(/\s+-\s+-\s+/gu, ' - ')
     .replace(/\s+/gu, ' ')
     .trim();

@@ -25,7 +25,7 @@
       <div class="picker__filter-group picker__filter-group--compact">
         <div class="wizard-trait-input spell-picker__trait-input picker__trait-autocomplete-wrap">
           <input type="text" class="wizard-trait-input__field" placeholder="{{localize 'PF2E_LEVELER.SPELLS.TRAIT_FILTER'}}" data-tooltip="{{localize 'PF2E_LEVELER.SPELLS.TRAIT_FILTER_HINT'}}" data-action="traitInput" autocomplete="off">
-          <button type="button" class="picker__prereq-toggle" data-action="toggleTraitLogic">{{#if (eq traitLogic "and")}}AND{{else}}OR{{/if}}</button>
+          <button type="button" class="picker__prereq-toggle" data-action="toggleTraitLogic">{{#if (eq traitLogic "and")}}{{localize 'PF2E_LEVELER.INTERFACE.AND'}}{{else}}{{localize 'PF2E_LEVELER.INTERFACE.OR'}}{{/if}}</button>
           <ul class="picker__trait-autocomplete" data-role="trait-autocomplete"></ul>
         </div>
         <div class="picker__source-list picker__source-list--compact" data-role="selected-trait-chips" {{#unless selectedTraitChips.length}}style="display:none"{{/unless}}>
@@ -64,7 +64,7 @@
       <div class="picker__filter-group picker__filter-group--compact" data-role="skill-filter-group" {{#unless showSkillFilter}}style="display:none"{{/unless}}>
         <div class="wizard-trait-input spell-picker__trait-input picker__trait-autocomplete-wrap">
           <input type="text" class="wizard-trait-input__field" placeholder="{{localize 'PF2E_LEVELER.FEAT_PICKER.SKILL_FILTER'}}" data-action="skillInput" autocomplete="off">
-          <button type="button" class="picker__prereq-toggle" data-action="toggleSkillLogic">{{#if (eq skillLogic "and")}}AND{{else}}OR{{/if}}</button>
+          <button type="button" class="picker__prereq-toggle" data-action="toggleSkillLogic">{{#if (eq skillLogic "and")}}{{localize 'PF2E_LEVELER.INTERFACE.AND'}}{{else}}{{localize 'PF2E_LEVELER.INTERFACE.OR'}}{{/if}}</button>
           <ul class="picker__trait-autocomplete" data-role="skill-autocomplete"></ul>
         </div>
         <div class="picker__source-list picker__source-list--compact" data-role="selected-skill-chips" {{#unless selectedSkillChips.length}}style="display:none"{{/unless}}>
@@ -305,7 +305,7 @@
               <i class="fa-solid fa-comment"></i>
             </button>
             {{#if this.alreadyTaken}}
-              <button type="button" class="feat-option__select-btn" disabled data-tooltip="{{#if this.takenAtLevel}}Taken at level {{this.takenAtLevel}} - {{/if}}{{localize 'PF2E_LEVELER.FEAT_PICKER.ALREADY_TAKEN'}}">Taken</button>
+              <button type="button" class="feat-option__select-btn" disabled data-tooltip="{{#if this.takenAtLevel}}{{format "PF2E_LEVELER.FEAT_PICKER.TAKEN_AT_LEVEL" level=this.takenAtLevel}} - {{/if}}{{localize 'PF2E_LEVELER.FEAT_PICKER.ALREADY_TAKEN'}}">{{localize 'PF2E_LEVELER.FEAT_PICKER.TAKEN'}}</button>
             {{else}}
               <button type="button" class="feat-option__select-btn" data-action="selectFeat" data-uuid="{{this.uuid}}" {{#if this.selectionBlocked}}disabled{{/if}} data-tooltip="{{#if this.guidanceSelectionBlocked}}{{this.guidanceSelectionTooltip}}{{else if this.selectionBlocked}}{{localize 'PF2E_LEVELER.FEAT_PICKER.PREREQ_UNMET_BLOCKED'}}{{else if this.hasUnknownPrerequisites}}{{localize 'PF2E_LEVELER.FEAT_PICKER.PREREQ_UNVERIFIED_HINT'}}{{else if this.isDisallowed}}{{this.guidanceSelectionTooltip}}{{/if}}">
                 {{#if ../multiSelect}}

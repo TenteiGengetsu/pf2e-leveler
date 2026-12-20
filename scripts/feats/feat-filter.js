@@ -1,4 +1,5 @@
 import { getBuildStateAncestryFeatTraits } from '../utils/ancestry-feat-traits.js';
+import { getCachedPackDocuments, getCachedPackIndex } from '../compendiums/read-cache.js';
 import { getCachedFeats } from './feat-cache.js';
 import { filterImpulsesByKineticElements } from './kinetic-elements.js';
 
@@ -452,7 +453,7 @@ function getSkillLabels(skillSlugs) {
 }
 
 function getFeatFilterSlug(feat) {
-  return String(feat?.slug ?? feat?.name ?? '')
+  return String(feat?.slug ?? feat?.system?.slug ?? feat?.name ?? '')
     .toLowerCase()
     .replace(/['']/g, '')
     .replace(/[^a-z0-9]+/g, '-')
@@ -464,9 +465,9 @@ export function getAdditionalArchetypeMatchKeys(entry, feats = null) {
   const featSlug = getFeatFilterSlug(entry);
   if (featSlug) keys.add(featSlug);
   if (entry?.slug) keys.add(entry.slug);
-  if (entry?.uuid) keys.add(entry.uuid);
-  if (entry?.sourceId) keys.add(entry.sourceId);
-  if (entry?.flags?.core?.sourceId) keys.add(entry.flags.core.sourceId);
+  for (const uuid of [entry?.uuid, entry?.sourceId, entry?.flags?.core?.sourceId, entry?._stats?.compendiumSource]) {
+    addAdditionalFeatUuidKeys(keys, uuid);
+  }
 
   const normalizedName = normalizeAdditionalFeatName(entry?.name);
   if (normalizedName) keys.add(`name:${normalizedName}`);
@@ -477,14 +478,26 @@ export function getAdditionalArchetypeMatchKeys(entry, feats = null) {
       if (featName !== normalizedName) continue;
       const featSlug = getFeatFilterSlug(feat);
       if (featSlug) keys.add(featSlug);
-      if (feat?.uuid) keys.add(feat.uuid);
-      if (feat?.sourceId) keys.add(feat.sourceId);
-      if (feat?.flags?.core?.sourceId) keys.add(feat.flags.core.sourceId);
+      for (const uuid of [feat?.uuid, feat?.sourceId, feat?.flags?.core?.sourceId, feat?._stats?.compendiumSource]) {
+        addAdditionalFeatUuidKeys(keys, uuid);
+      }
       keys.add(`name:${normalizedName}`);
     }
   }
 
   return [...keys];
+}
+
+function addAdditionalFeatUuidKeys(keys, uuid) {
+  if (!uuid) return;
+  const value = String(uuid);
+  keys.add(value);
+  // PF2e journals also contain the older, abbreviated compendium item UUID form.
+  const match = value.match(/^Compendium\.([^.]+)\.([^.]+)\.(?:Item\.)?([^.]+)$/);
+  if (match) {
+    keys.add(`Compendium.${match[1]}.${match[2]}.Item.${match[3]}`);
+    keys.add(`Compendium.${match[1]}.${match[2]}.${match[3]}`);
+  }
 }
 
 function getAdditionalArchetypeUnlockedLevel(additionalArchetypeFeatLevels, featMatchKeys) {
@@ -540,7 +553,7 @@ function parseAdditionalFeatEntries(html) {
         .replace(/\s*\([^)]*\)\s*$/u, '')
         .trim();
       const slug = getFeatFilterSlug({ name });
-      if (!Number.isFinite(level) || !slug) continue;
+      if (!Number.isFinite(level) || !name) continue;
       entries.push({ level, slug, name });
     }
   }
@@ -565,7 +578,12 @@ async function collectAdditionalFeatEntriesFromDedication(feat, documentResolver
   }
   const targetPageName = getArchetypeJournalLookupName(feat);
   for (const uuid of journalUuids) {
-    const document = await documentResolver(uuid).catch(() => null);
+    let document;
+    try {
+      document = await documentResolver(uuid);
+    } catch {
+      continue;
+    }
     const journalHtml = extractJournalHtml(document, targetPageName);
     const journalEntries = parseAdditionalFeatEntries(journalHtml);
     const fallbackJournalEntries = journalEntries.length === 0
@@ -578,7 +596,7 @@ async function collectAdditionalFeatEntriesFromDedication(feat, documentResolver
     if (prereqFallbackEntries.length > 0) resolvedEntries = prereqFallbackEntries;
     if (resolvedEntries.length > 0) return resolvedEntries;
   }
-  return [];
+  return deriveDedicationEntriesFromPrerequisites(candidateFeats, feat);
 }
 
 function collectJournalUuids(feat) {
@@ -592,31 +610,21 @@ function collectJournalUuids(feat) {
 
   for (const source of sources) {
     const text = String(source ?? '');
-    for (const match of text.matchAll(/Compendium\.pf2e\.journals\.JournalEntry\.[A-Za-z0-9]+/g)) {
+    // Preserve the page UUID. Resolving just its parent can read a different archetype.
+    for (const match of text.matchAll(/Compendium\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.JournalEntry\.[A-Za-z0-9]+(?:\.JournalEntryPage\.[A-Za-z0-9]+)?/g)) {
       values.add(match[0]);
-    }
-    for (const match of text.matchAll(/@UUID\[([^\]]*Compendium\.pf2e\.journals\.JournalEntry\.[^\]]+)\]/g)) {
-      values.add(match[1]);
     }
   }
 
-  return [...values];
+  const pages = [...values].filter((uuid) => uuid.includes('.JournalEntryPage.'));
+  return [...pages, ...[...values].filter((uuid) => !pages.some((page) => page.startsWith(`${uuid}.`)) && !pages.includes(uuid))];
 }
 
 function extractJournalHtml(document, targetPageName = null) {
   if (!document) return '';
 
-  const parentDocument = document?.parent;
-  if (parentDocument && parentDocument !== document) {
-    const parentPages = Array.isArray(parentDocument?.pages)
-      ? parentDocument.pages
-      : Array.isArray(parentDocument?.pages?.contents)
-        ? parentDocument.pages.contents
-        : [];
-    if (parentPages.length > 0) {
-      return extractJournalHtml(parentDocument, targetPageName);
-    }
-  }
+  const ownContent = document?.text?.content ?? document?.system?.text?.content;
+  if (typeof ownContent === 'string') return ownContent;
 
   const pages = Array.isArray(document.pages)
     ? document.pages
@@ -635,15 +643,9 @@ function extractJournalHtml(document, targetPageName = null) {
     }
   }
 
-  const pageContents = [];
-
-  for (const page of pages) {
-    const content = page?.text?.content ?? page?.system?.text?.content ?? '';
-    if (content) pageContents.push(content);
-  }
-
-  if (pageContents.length > 0) return pageContents.join('\n');
-  return document?.text?.content ?? document?.system?.text?.content ?? '';
+  if (pages.length === 1) return pages[0]?.text?.content ?? pages[0]?.system?.text?.content ?? '';
+  // Never merge unrelated archetype pages when the requested page cannot be identified.
+  return '';
 }
 
 async function defaultDocumentResolver(uuid) {
@@ -673,7 +675,7 @@ async function findArchetypeJournalUuid(feat) {
 function getArchetypeJournalLookupName(feat) {
   const name = String(feat?.name ?? '').trim();
   if (!name) return null;
-  return name.replace(/\s+Dedication$/i, '').trim() || null;
+  return name.replace(/\s+Dedication$/i, '').replace(/(?:入门|入門)(?=\s|$)/g, '').trim() || null;
 }
 
 function* iterateJournalPacks() {
@@ -703,7 +705,7 @@ async function findJournalUuidByName(packKey, targetName, existingPack = null) {
   if (metadataType && metadataType !== 'journalentry') return null;
 
   const index = typeof pack.getIndex === 'function'
-    ? await pack.getIndex()
+    ? await getCachedPackIndex(pack)
     : (pack.index?.contents ?? pack.index ?? []);
   const entries = Array.isArray(index) ? index : Array.from(index ?? []);
   const normalizedTarget = normalizeJournalName(targetName);
@@ -727,7 +729,7 @@ async function findJournalUuidByPageName(packKey, targetName, existingPack = nul
   if (metadataType && metadataType !== 'journalentry') return null;
 
   const documents = typeof pack.getDocuments === 'function'
-    ? await pack.getDocuments()
+    ? await getCachedPackDocuments(pack)
     : [];
   const normalizedTarget = normalizeJournalName(targetName);
 
@@ -758,46 +760,31 @@ function normalizeJournalNameLoose(name) {
   return normalizeJournalName(name)
     .replace(/\s+archetype$/i, '')
     .replace(/\s+dedication$/i, '')
+    .replace(/(?:入门|入門|变体|變體)(?=\s|$)/g, '')
     .trim();
 }
 
 function parseAdditionalFeatUuidEntries(html) {
   const entries = [];
   for (const { level, content } of splitAdditionalFeatSegments(html)) {
-    const segmentEntries = [];
-
-    for (const entryMatch of content.matchAll(/@UUID\[([^\]]+)\]\{([^}]+)\}/gi)) {
-      const uuid = String(entryMatch[1] ?? '').startsWith('Compendium.')
-        ? String(entryMatch[1])
-        : null;
-      const name = String(entryMatch[2] ?? '')
-        .replace(/\s*\([^)]*\)\s*$/u, '')
-        .trim();
-      const slug = getFeatFilterSlug({ name });
-      if (!Number.isFinite(level) || !slug) continue;
-      segmentEntries.push({ level, slug, name, uuid });
-    }
-
-    for (const entryMatch of content.matchAll(/<a\b[^>]*data-uuid="([^"]+)"[^>]*>(?:<i\b[^>]*><\/i>)?\s*([^<]+)<\/a>/gi)) {
-      const uuid = String(entryMatch[1] ?? '').startsWith('Compendium.')
-        ? String(entryMatch[1])
-        : null;
-      const name = String(entryMatch[2] ?? '')
-        .replace(/\s*\([^)]*\)\s*$/u, '')
-        .trim();
-      const slug = getFeatFilterSlug({ name });
-      if (!Number.isFinite(level) || !slug) continue;
-      segmentEntries.push({ level, slug, name, uuid });
-    }
-
-    const deduped = new Map();
-    for (const entry of segmentEntries) {
-      deduped.set(entry.uuid ?? entry.slug, entry);
-    }
-    entries.push(...deduped.values());
+    entries.push(...parseFeatLinks(content, level));
   }
 
   return entries;
+}
+
+function parseFeatLinks(html, level) {
+  const entries = new Map();
+  const addEntry = (rawUuid, rawName = '') => {
+    const uuid = String(rawUuid ?? '').trim();
+    if (!Number.isFinite(level) || !uuid.startsWith('Compendium.')) return;
+    const name = String(rawName).replace(/<[^>]+>/g, '').replace(/\s*[（(][^）)]*[）)]\s*$/u, '').trim();
+    // Translated UUID links commonly have no label, or a label with no Latin letters.
+    entries.set(uuid, { level, uuid, name, slug: getFeatFilterSlug({ name }) });
+  };
+  for (const match of String(html).matchAll(/@UUID\[([^\]]+)\](?:\{([^}]+)\})?/gi)) addEntry(match[1], match[2]);
+  for (const match of String(html).matchAll(/<a\b[^>]*data-uuid\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) addEntry(match[1], match[2]);
+  return [...entries.values()];
 }
 
 function parseArchetypeJournalFeatEntries(html, dedicationFeat = null) {
@@ -806,23 +793,19 @@ function parseArchetypeJournalFeatEntries(html, dedicationFeat = null) {
   const seen = new Set();
   const dedicationName = normalizeAdditionalFeatName(dedicationFeat?.name);
 
-  for (const match of normalizedHtml.matchAll(/<a\b[^>]*data-uuid="([^"]+)"[^>]*>(?:<i\b[^>]*><\/i>)?\s*([^<]+)<\/a>([\s\S]{0,400}?)Feat\s*(\d+)/gi)) {
-    const uuid = String(match[1] ?? '').startsWith('Compendium.')
-      ? String(match[1])
-      : null;
-    const name = String(match[2] ?? '')
-      .replace(/\s*\([^)]*\)\s*$/u, '')
-      .trim();
-    const normalizedName = normalizeAdditionalFeatName(name);
-    const level = Number(match[4]);
-    const slug = getFeatFilterSlug({ name });
-    if (!uuid || !slug || !Number.isFinite(level)) continue;
-    if (normalizedName === dedicationName) continue;
-
-    const key = `${uuid}|${level}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    entries.push({ level, slug, name, uuid });
+  const dedicationKeys = new Set(getAdditionalArchetypeMatchKeys(dedicationFeat));
+  // The level must immediately follow the link (apart from markup). This supports
+  // both heading and older flat journal layouts without borrowing a later feat's level.
+  const listings = /(?:@UUID\[[^\]]+\](?:\{[^}]+\})?|<a\b[^>]*data-uuid\s*=\s*["'][^"']+["'][^>]*>(?:(?!<\/a>)[\s\S])*<\/a>)(?:\s|<[^>]+>)*(?:Feat|专长|專長)\s*(\d+)/gi;
+  for (const match of normalizedHtml.matchAll(listings)) {
+    for (const entry of parseFeatLinks(match[0], Number(match[1]))) {
+      if ((entry.name && normalizeAdditionalFeatName(entry.name) === dedicationName)
+        || getAdditionalArchetypeMatchKeys(entry).some((key) => dedicationKeys.has(key))) continue;
+      const key = `${entry.uuid}|${entry.level}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(entry);
+    }
   }
 
   return entries;
@@ -881,26 +864,23 @@ function deriveDedicationEntriesFromPrerequisites(feats, dedicationFeat) {
 
 function extractAdditionalFeatsSection(html) {
   const normalizedHtml = String(html ?? '');
-  const stopPattern = '(?=(?:<p>\\s*<strong>\\s*(?:Special:|Access:|Prerequisites:|Requirements:|Frequency:|Trigger:|Effect:)|<strong>\\s*(?:Special:|Access:|Prerequisites:|Requirements:|Frequency:|Trigger:|Effect:)|<(?:h1|h2|h3|h4|h5|h6)\\b[^>]*>\\s*(?:Special|Access|Prerequisites|Requirements|Frequency|Trigger|Effect)\\s*</(?:h1|h2|h3|h4|h5|h6)>|Special:|Access:|Prerequisites:|Requirements:|Frequency:|Trigger:|Effect:|Critical Success:|Success:|Failure:|Critical Failure:|$))';
-
-  // "Additional Feats:", or on some journal pages "<strong>Additional Feats</strong>:" or the bold label
-  // with no colon at all. Prose such as "access to additional feats" has neither.
-  const inlineMatch = normalizedHtml.match(new RegExp(`Additional Feats\\s*(?:</strong>\\s*:?|:)\\s*(.+?)${stopPattern}`, 'is'));
-  if (inlineMatch?.[1]) return inlineMatch[1].trim();
-
-  const headingMatch = normalizedHtml.match(new RegExp(`<(?:h1|h2|h3|h4|h5|h6)\\b[^>]*>\\s*Additional Feats\\s*</(?:h1|h2|h3|h4|h5|h6)>\\s*(.+?)${stopPattern}`, 'is'));
-  if (headingMatch?.[1]) return headingMatch[1].trim();
-
-  const boldHeadingMatch = normalizedHtml.match(new RegExp(`<p>\\s*<strong>\\s*Additional Feats\\s*</strong>\\s*</p>\\s*(.+?)${stopPattern}`, 'is'));
-  if (boldHeadingMatch?.[1]) return boldHeadingMatch[1].trim();
-
-  return '';
+  const heading = /(?:\bAdditional\s+Feats\b|补充专长|额外专长|補充專長|額外專長)(?=\s*(?:[:：]|<\/(?:strong|b|h[1-6]|p)>))\s*[:：]?/i.exec(normalizedHtml);
+  if (!heading) return '';
+  const body = normalizedHtml.slice(heading.index + heading[0].length)
+    .replace(/^(?:\s|&nbsp;|[:：]|<\/(?:strong|b|h[1-6]|p)>)+/i, '');
+  // Stop before native feat headings or other rule sections, not after their UUIDs.
+  const boundary = /<h[1-6]\b|(?:\b(?:Special|Access|Prerequisites|Requirements|Frequency|Trigger|Effect|Critical Success|Success|Failure|Critical Failure)\b|特殊(?:说明)?|先决条件|前置条件|需求|频率|触发|效果)\s*(?:<\/(?:strong|b)>\s*)?[:：]/i.exec(body);
+  // A list can continue into paragraphs beginning with another level marker.
+  // Stop at narrative paragraphs so their unrelated UUID links do not join the list.
+  const paragraphBoundary = /<\/p\s*>(?!\s*<p\b[^>]*>\s*(?:<(?:strong|b)\b[^>]*>\s*)*(?:第\s*)?\d+\s*(?:st|nd|rd|th|级|級))/i.exec(body);
+  return body.slice(0, Math.min(boundary?.index ?? body.length, paragraphBoundary?.index ?? body.length)).trim();
 }
 
 function splitAdditionalFeatSegments(text) {
   const source = String(text ?? '')
-    .replace(/<strong>\s*(\d+(?:st|nd|rd|th))\s*<\/strong>/gi, '$1 ');
-  const pattern = /(\d+)(?:st|nd|rd|th)\s+/gi;
+    .replace(/<\/?(?:strong|b)\b[^>]*>/gi, '')
+    .replace(/&nbsp;/gi, ' ');
+  const pattern = /(?<![a-z0-9])(?:第\s*)?(\d+)\s*(?:st|nd|rd|th|级|級)(?=\s|<|@|[：:、，,；;.]|$)/gi;
   const matches = [...source.matchAll(pattern)];
   const segments = [];
 
@@ -911,7 +891,7 @@ function splitAdditionalFeatSegments(text) {
     const start = current.index + current[0].length;
     const end = next ? next.index : source.length;
     const content = source.slice(start, end)
-      .replace(/^[,;\s]+|[,;\s]+$/g, '')
+      .replace(/^[,;，；、：:\s]+|[,;，；、：:\s]+$/g, '')
       .trim();
     if (!Number.isFinite(level) || !content) continue;
     segments.push({ level, content });
@@ -922,7 +902,7 @@ function splitAdditionalFeatSegments(text) {
 
 function splitAdditionalFeatNames(text) {
   return String(text ?? '')
-    .split(/\s*,\s*/)
+    .split(/\s*[,，、]\s*/)
     .map((entry) => entry.trim())
     .filter(Boolean);
 }

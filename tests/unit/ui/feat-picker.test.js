@@ -94,6 +94,52 @@ describe('FeatPicker prerequisite enforcement', () => {
     };
   }
 
+  test.each([
+    ['力量 +2', { str: 2 }, false],
+    ['力量 +2', { str: 1 }, true],
+    ['Strength +2', { str: 2 }, false],
+    ['Strength +2', { str: 1 }, true],
+    ['力量或敏捷＋２', { dex: 2 }, false],
+    ['力量+2或敏捷+2', { dex: 1, str: 1 }, true],
+    ['力量+2，敏捷+2', { str: 3, dex: 1 }, true],
+    ['力量和敏捷均为+2', { str: 2, dex: 2 }, false],
+    ['力量+2；体质+2或敏捷+2', { str: 1, con: 2 }, true],
+    ['智力、感知或魅力 +2', { wis: 2 }, false],
+    ['魅力调整值至少为+2', { cha: 1 }, true],
+    ['體質 +2 或更高', { con: 2 }, false],
+    ['智力 14', { int: 1 }, true],
+    ['智力 14', { int: 2 }, false],
+  ])('enforces dedication prerequisite %s for both player and GM (%j)', (prereqText, attributes, blocked) => {
+    const original = game.user.isGM;
+    try {
+      for (const isGM of [false, true]) {
+        game.user.isGM = isGM;
+        const state = createBuildState({ attributes });
+        const picker = new FeatPicker(createActor(), 'archetype', 2, state, jest.fn());
+        picker.enforcePrerequisites = true;
+        const feat = createFeat({ name: '测试入门', traits: ['archetype', 'dedication'], prereqText });
+        picker._enrichWithPrerequisites([feat]);
+        expect(feat.hasUnknownPrerequisites).toBe(false);
+        expect(feat.selectionBlocked).toBe(blocked);
+      }
+    } finally {
+      game.user.isGM = original;
+    }
+  });
+
+  test('meeting a localized prerequisite does not override other restrictions', () => {
+    for (const locked of [true, false]) {
+      const state = createBuildState({ attributes: { dex: 3 }, canTakeNewArchetypeDedication: !locked });
+      const picker = new FeatPicker(createActor(), 'archetype', 2, state, jest.fn());
+      picker.enforcePrerequisites = true;
+      const feat = createFeat({ name: '测试入门', traits: ['archetype', 'dedication'], prereqText: '敏捷+2' });
+      feat.guidanceSelectionBlocked = !locked;
+      picker._enrichWithPrerequisites([feat]);
+      expect(feat.selectionBlocked).toBe(true);
+    }
+  });
+
+
   test('prepares inactive publication metadata when publications are unrestricted', async () => {
     const picker = new FeatPicker(createActor(), 'custom', 2, createBuildState(), jest.fn());
     picker.allFeats = [

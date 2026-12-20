@@ -44,7 +44,7 @@ export function validateLevel(plan, classDef, level, options = {}, actor = null)
   if (choices.length === 0) return { status: PLAN_STATUS.EMPTY, issues: [] };
 
   const levelData = plan.levels[level];
-  if (!levelData) return { status: PLAN_STATUS.INCOMPLETE, issues: ['No selections made'] };
+  if (!levelData) return { status: PLAN_STATUS.INCOMPLETE, issues: [game.i18n.localize('PF2E_LEVELER.INTERFACE.NO_SELECTIONS')] };
 
   const issues = [];
   let hasWarning = false;
@@ -93,7 +93,7 @@ function validatePlannedFeatsAgainstBuild(plan, level, actor) {
 
   const prerequisiteIssues = findUnmetFeatPrerequisites(plan, level, actor).map(({ feat, unmet }) => ({
     severity: 'warning',
-    message: `${feat.name ?? 'Feat'}: prerequisites not met (${unmet.join(', ')})`,
+    message: game.i18n.format('PF2E_LEVELER.INTERFACE.UNMET_FEAT', { name: feat.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.FEAT'), requirements: unmet.join(', ') }),
   }));
   return [...prerequisiteIssues, ...findRedundantSkillTrainingChoices(plan, level, actor)];
 }
@@ -130,7 +130,7 @@ function findRedundantSkillTrainingChoices(plan, level, actor) {
     .filter(({ skill }) => (skillsBeforeLevel[skill] ?? 0) >= 1)
     .map(({ feat, skill }) => ({
       severity: 'warning',
-      message: `${feat.name ?? 'Feat'}: ${humanizeSkillSlug(skill)} is already trained`,
+      message: game.i18n.format('PF2E_LEVELER.INTERFACE.ALREADY_TRAINED', { name: feat.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.FEAT'), skill: humanizeSkillSlug(skill) }),
     }));
 }
 
@@ -155,13 +155,13 @@ function validateFeatGrantChoices(levelData) {
 
   for (const requirement of requirements) {
     const status = completion[requirement.id];
-    const sourceName = requirement.sourceFeatName ?? requirement.featName ?? 'Feat';
+    const sourceName = requirement.sourceFeatName ?? requirement.featName ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.FEAT');
     const kind = humanizeGrantKind(requirement.kind);
 
     if (requirement.confidence === 'manual-required' && !getStoredGrant(levelData, requirement.id)?.manual) {
       issues.push({
         severity: 'warning',
-        message: `${sourceName}: configure ${kind} grant choices`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.CONFIGURE_GRANT', { name: sourceName, kind }),
       });
       continue;
     }
@@ -169,7 +169,7 @@ function validateFeatGrantChoices(levelData) {
     if (status?.required != null && status.selected < status.required) {
       issues.push({
         severity: 'error',
-        message: `${sourceName}: ${status.required - status.selected} ${kind} grant choice(s) not yet selected`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_GRANTS', { name: sourceName, count: status.required - status.selected, kind }),
       });
     }
   }
@@ -201,10 +201,10 @@ function getStoredGrant(levelData, requirementId) {
 }
 
 function humanizeGrantKind(kind) {
-  if (kind === 'formula') return 'formula';
-  if (kind === 'spell') return 'spell';
-  if (kind === 'item') return 'item';
-  return 'feat';
+  if (kind === 'formula') return game.i18n.localize('PF2E_LEVELER.INTERFACE.GRANT_FORMULA');
+  if (kind === 'spell') return game.i18n.localize('PF2E_LEVELER.INTERFACE.GRANT_SPELL');
+  if (kind === 'item') return game.i18n.localize('PF2E_LEVELER.INTERFACE.GRANT_ITEM');
+  return game.i18n.localize('PF2E_LEVELER.INTERFACE.GRANT_FEAT');
 }
 
 function validateRetrains(levelData, level, plan, actor) {
@@ -218,13 +218,13 @@ function validateFeatRetrains(levelData, actor) {
     if (!retrain?.replacement?.uuid) {
       issues.push({
         severity: 'error',
-        message: `${originalName}: replacement feat not selected`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_REPLACEMENT_FEAT', { name: originalName }),
       });
     }
     if (retrain?.original && actor && !findActorFeat(actor, retrain.original)) {
       issues.push({
         severity: 'warning',
-        message: `${originalName}: original feat can no longer be found`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_ORIGINAL_FEAT', { name: originalName }),
       });
     }
   }
@@ -246,14 +246,14 @@ function validateSkillRetrains(levelData, level, plan) {
     if (!replacement?.skill) {
       issues.push({
         severity: 'error',
-        message: `${originalLabel}: replacement skill not selected`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_REPLACEMENT_SKILL', { name: originalLabel }),
       });
     }
 
     if (replacement?.toRank != null && original?.toRank != null && Number(replacement.toRank) > Number(original.toRank)) {
       issues.push({
         severity: 'error',
-        message: `${humanizeSkillSlug(replacement.skill)} exceeds retrained rank ${original.toRank}`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.RETRAIN_RANK', { skill: humanizeSkillSlug(replacement.skill), rank: original.toRank }),
       });
     }
 
@@ -261,7 +261,7 @@ function validateSkillRetrains(levelData, level, plan) {
     if (!isInitialSkillRetrain(retrain) && !findPlannedSkillIncrease(plan, fromLevel, original)) {
       issues.push({
         severity: 'warning',
-        message: `${originalLabel}: original skill increase can no longer be found`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_ORIGINAL_INCREASE', { name: originalLabel }),
       });
     }
 
@@ -269,7 +269,7 @@ function validateSkillRetrains(levelData, level, plan) {
     if (replacement?.toRank != null && Number(replacement.toRank) > maxRank) {
       issues.push({
         severity: 'warning',
-        message: `${humanizeSkillSlug(replacement.skill)} rank ${replacement.toRank} exceeds maximum ${maxRank} at level ${fromLevel}`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.SKILL_RANK_LIMIT', { skill: humanizeSkillSlug(replacement.skill), rank: replacement.toRank, max: maxRank, level: fromLevel }),
       });
     }
   }
@@ -316,15 +316,15 @@ function validateChoice(choice, levelData, level, plan, classDef, options, actor
     case 'skillFeat':
       return validateSkillFeat(levelData.skillFeats, getSkillFeatRestriction(classDef, level, actor));
     case 'generalFeat':
-      return validateFeatSlot(levelData.generalFeats, 'General Feat');
+      return validateFeatSlot(levelData.generalFeats, game.i18n.localize('PF2E_LEVELER.SECTIONS.GENERAL_FEAT'));
     case 'ancestryFeat':
-      return validateFeatSlot(levelData.ancestryFeats, 'Ancestry Feat');
+      return validateFeatSlot(levelData.ancestryFeats, game.i18n.localize('PF2E_LEVELER.SECTIONS.ANCESTRY_FEAT'));
     case 'archetypeFeat':
-      return validateOptionalFeatSlot(levelData.archetypeFeats, 'Archetype Feat');
+      return validateOptionalFeatSlot(levelData.archetypeFeats, game.i18n.localize('PF2E_LEVELER.INTERFACE.ARCHETYPE_FEAT'));
     case 'mythicFeat':
-      return validateFeatSlot(levelData.mythicFeats, 'Mythic Feat');
+      return validateFeatSlot(levelData.mythicFeats, game.i18n.localize('PF2E_LEVELER.SECTIONS.MYTHIC_FEAT'));
     case 'dualClassFeat':
-      return validateFeatSlot(levelData.dualClassFeats, 'Dual Class Feat');
+      return validateFeatSlot(levelData.dualClassFeats, game.i18n.localize('PF2E_LEVELER.SECTIONS.DUAL_CLASS_FEAT'));
     case 'skillIncrease':
       if (optionsSkipHistoricalSkillIncrease(options, level)) return null;
       return validateSkillIncrease(levelData, level, choice);
@@ -348,16 +348,16 @@ function optionsSkipHistoricalSkillIncrease(options, level) {
 function validateBoosts(levelData, expectedCount, level, plan, actor) {
   const boosts = levelData.abilityBoosts;
   if (!boosts || boosts.length === 0) {
-    return { severity: 'error', message: 'Ability boosts not selected' };
+    return { severity: 'error', message: game.i18n.localize('PF2E_LEVELER.INTERFACE.NO_BOOSTS') };
   }
   const unique = new Set(boosts);
   if (unique.size !== boosts.length) {
-    return { severity: 'error', message: 'Duplicate ability boosts' };
+    return { severity: 'error', message: game.i18n.localize('PF2E_LEVELER.INTERFACE.DUPLICATE_BOOSTS') };
   }
   if (boosts.length !== expectedCount) {
     return {
       severity: 'error',
-      message: `Need ${expectedCount} boosts, selected ${boosts.length}`,
+      message: game.i18n.format('PF2E_LEVELER.INTERFACE.BOOST_COUNT', { count: expectedCount, selected: boosts.length }),
     };
   }
 
@@ -366,7 +366,7 @@ function validateBoosts(levelData, expectedCount, level, plan, actor) {
     if (duplicate) {
       return {
         severity: 'error',
-        message: `${duplicate.toUpperCase()} already selected in this gradual ability boost set`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.DUPLICATE_GRADUAL_BOOST', { ability: duplicate.toUpperCase() }),
       };
     }
   }
@@ -375,13 +375,13 @@ function validateBoosts(levelData, expectedCount, level, plan, actor) {
   if ((levelData.intBonusSkills?.length ?? 0) !== intBenefitCount) {
     return {
       severity: 'error',
-      message: `Need ${intBenefitCount} Intelligence bonus skill selection(s), selected ${levelData.intBonusSkills?.length ?? 0}`,
+      message: game.i18n.format('PF2E_LEVELER.INTERFACE.INT_BONUS_SKILLS', { count: intBenefitCount, selected: levelData.intBonusSkills?.length ?? 0 }),
     };
   }
   if ((levelData.intBonusLanguages?.length ?? 0) !== intBenefitCount) {
     return {
       severity: 'error',
-      message: `Need ${intBenefitCount} Intelligence bonus language selection(s), selected ${levelData.intBonusLanguages?.length ?? 0}`,
+      message: game.i18n.format('PF2E_LEVELER.INTERFACE.INT_BONUS_LANGUAGES', { count: intBenefitCount, selected: levelData.intBonusLanguages?.length ?? 0 }),
     };
   }
   return null;
@@ -406,13 +406,13 @@ function getIntBenefitCount(levelData, level, plan, actor) {
 
 function validateFeatSlot(feats, label) {
   if (!feats || feats.length === 0) {
-    return { severity: 'error', message: `${label} not selected` };
+    return { severity: 'error', message: game.i18n.format('PF2E_LEVELER.INTERFACE.UNSELECTED', { label }) };
   }
   return null;
 }
 
 function validateSkillFeat(feats, restriction) {
-  const slotIssue = validateFeatSlot(feats, 'Skill Feat');
+  const slotIssue = validateFeatSlot(feats, game.i18n.localize('PF2E_LEVELER.SECTIONS.SKILL_FEAT'));
   if (slotIssue || !restriction) return slotIssue;
 
   const feat = feats[0];
@@ -420,11 +420,11 @@ function validateSkillFeat(feats, restriction) {
   if (feat?.coreMetadataVersion == null || featMatchesSkills(feat, restriction.skills)) return null;
 
   const skills = restriction.skills.map((skill) => skill.charAt(0).toUpperCase() + skill.slice(1)).join(' or ');
-  return { severity: 'error', message: `${feat.name ?? 'Skill Feat'} must be a ${skills} skill feat (${restriction.label})` };
+  return { severity: 'error', message: game.i18n.format('PF2E_LEVELER.INTERFACE.SKILL_RESTRICTION', { name: feat.name ?? game.i18n.localize('PF2E_LEVELER.SECTIONS.SKILL_FEAT'), skills, restriction: restriction.label }) };
 }
 
 function validateClassFeat(feats, level, actor) {
-  const slotIssue = validateFeatSlot(feats, 'Class Feat');
+  const slotIssue = validateFeatSlot(feats, game.i18n.localize('PF2E_LEVELER.SECTIONS.CLASS_FEAT'));
   if (slotIssue) return slotIssue;
   if (level !== 2) return null;
   if (game.settings.get(MODULE_ID, 'enforceSubclassDedicationRequirement') !== true) return null;
@@ -437,7 +437,7 @@ function validateClassFeat(feats, level, actor) {
 
   return {
     severity: 'error',
-    message: `Must select ${requirement.name ?? requirement.text} as the 2nd-level class feat`,
+    message: game.i18n.format('PF2E_LEVELER.INTERFACE.REQUIRED_CLASS_FEAT', { name: requirement.name ?? requirement.text }),
   };
 }
 
@@ -457,13 +457,13 @@ function validateSpells(levelData, level, classDef, actor, plan) {
     if (plannedRankSelections < 2) {
       return {
         severity: 'error',
-        message: `${2 - plannedRankSelections} spellbook spell(s) not yet selected`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_BOOK_SPELLS', { count: 2 - plannedRankSelections }),
       };
     }
     if (plannedCantrips < bonusCantripSelections) {
       return {
         severity: 'error',
-        message: `${bonusCantripSelections - plannedCantrips} spellbook cantrip(s) not yet selected`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_BOOK_CANTRIPS', { count: bonusCantripSelections - plannedCantrips }),
       };
     }
     const dedicationIssue = validateDedicationSpellSelections(plan, level, planned);
@@ -497,7 +497,7 @@ function validateSpells(levelData, level, classDef, actor, plan) {
 
   if (planned.length < totalNewSlots) {
     const missing = totalNewSlots - planned.length;
-    return { severity: 'error', message: `${missing} spell(s) not yet selected` };
+    return { severity: 'error', message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_SPELLS', { count: missing }) };
   }
 
   const signatureClassDef = resolveClassEdition(classDef, actor);
@@ -511,7 +511,7 @@ function validateSpells(levelData, level, classDef, actor, plan) {
   if (missingSignatureRanks.length > 0) {
     return {
       severity: 'error',
-      message: `${missingSignatureRanks.length} signature spell(s) not yet selected`,
+      message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_SIGNATURES', { count: missingSignatureRanks.length }),
     };
   }
 
@@ -526,7 +526,7 @@ function validateDedicationSpellSelections(plan, level, plannedSpells) {
     if (plannedCantrips < config.cantripSelectionCount) {
       return {
         severity: 'error',
-        message: `${config.cantripSelectionCount - plannedCantrips} ${config.name} cantrip(s) not yet selected`,
+        message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_CANTRIPS', { count: config.cantripSelectionCount - plannedCantrips, name: config.name }),
       };
     }
 
@@ -537,7 +537,7 @@ function validateDedicationSpellSelections(plan, level, plannedSpells) {
       if (plannedAtRank < requiredCount) {
         return {
           severity: 'error',
-          message: `${requiredCount - plannedAtRank} ${config.name} ${ordinal(rank)}-rank spell(s) not yet selected`,
+          message: game.i18n.format('PF2E_LEVELER.INTERFACE.MISSING_RANK_SPELLS', { count: requiredCount - plannedAtRank, name: config.name, rank: ordinal(rank) }),
         };
       }
     }
@@ -599,8 +599,8 @@ function getActorSpellCounts(actor) {
 
 function validateSkillIncrease(levelData, level, choice) {
   const increase = getSkillIncreaseSelection(levelData, choice);
-  const label = choice.label ? `${choice.label} skill increase` : 'Skill increase';
-  if (!increase) return { severity: 'error', message: `${label} not selected` };
+  const label = choice.label ? game.i18n.format('PF2E_LEVELER.INTERFACE.LABELED_INCREASE', { label: choice.label }) : game.i18n.localize('PF2E_LEVELER.INTERFACE.SKILL_INCREASE');
+  if (!increase) return { severity: 'error', message: game.i18n.format('PF2E_LEVELER.INTERFACE.UNSELECTED', { label }) };
 
   const allowedSkills = (choice.allowedSkills ?? []).map(normalizeSkillSlug);
   if (allowedSkills.length > 0 && !allowedSkills.includes(normalizeSkillSlug(increase.skill))) {
@@ -608,7 +608,7 @@ function validateSkillIncrease(levelData, level, choice) {
     const finalLabel = allowedLabels.pop();
     return {
       severity: 'error',
-      message: `${choice.label ?? 'This increase'} must apply to ${allowedLabels.join(', ')}, or ${finalLabel}`,
+      message: game.i18n.format('PF2E_LEVELER.INTERFACE.SKILL_OPTIONS', { label: choice.label ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.THIS_INCREASE'), skills: allowedLabels.join(', '), last: finalLabel }),
     };
   }
 
@@ -616,7 +616,7 @@ function validateSkillIncrease(levelData, level, choice) {
   if (increase.toRank > maxRank) {
     return {
       severity: 'warning',
-      message: `Skill rank ${increase.toRank} exceeds maximum ${maxRank} at level ${level}`,
+      message: game.i18n.format('PF2E_LEVELER.INTERFACE.RANK_LIMIT', { rank: increase.toRank, max: maxRank, level }),
     };
   }
   return null;

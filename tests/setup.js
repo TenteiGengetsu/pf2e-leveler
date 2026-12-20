@@ -1,3 +1,13 @@
+import english from '../lang/en.json';
+
+// Render the localized picker and retraining labels in tests that check visible text.
+function translateInterface(key) {
+  if (key.startsWith('PF2E_LEVELER.SECTIONS.')) return english.PF2E_LEVELER.SECTIONS[key.split('.').at(-1)] ?? key;
+  return key.startsWith('PF2E_LEVELER.INTERFACE.')
+    ? english.PF2E_LEVELER.INTERFACE[key.split('.').at(-1)] ?? key
+    : key;
+}
+
 global.game = {
   modules: {
     get: jest.fn(() => ({
@@ -53,9 +63,9 @@ global.game = {
   },
   i18n: {
     has: jest.fn(() => false),
-    localize: jest.fn((key) => key),
+    localize: jest.fn(translateInterface),
     format: jest.fn((key, data) => {
-      let result = key;
+      let result = translateInterface(key);
       if (data) {
         Object.entries(data).forEach(([k, v]) => {
           result = result.replace(`{${k}}`, v);

@@ -108,6 +108,7 @@ export class FeatPicker extends HandlebarsApplicationMixin(ApplicationV2) {
     this._ignoreDedicationLock = false;
     this._requiredFeatLimitation = false;
     this._isLoadingFeats = false;
+    this._featsInitialized = false;
     this._loadFeatsPromise = null;
     this._levelOptionCap = null;
     this._applyPreset(this.preset);
@@ -144,13 +145,14 @@ export class FeatPicker extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async _prepareContext() {
-    if (this.allFeats.length === 0) {
+    if (!this._featsInitialized && this.allFeats.length === 0) {
       if (getCachedFeats().length > 0) {
-        await this._initializeFeats();
+        this._loadFeatsPromise ??= this._initializeFeats().then(() => { this._featsInitialized = true; }).finally(() => { this._loadFeatsPromise = null; });
+        await this._loadFeatsPromise;
       } else {
         if (!this._loadFeatsPromise) {
           this._isLoadingFeats = true;
-          this._loadFeatsPromise = this._initializeFeats().finally(() => {
+          this._loadFeatsPromise = this._initializeFeats().then(() => { this._featsInitialized = true; }).finally(() => {
             this._isLoadingFeats = false;
             this._loadFeatsPromise = null;
             if (this.rendered) this.render(false);
@@ -1724,13 +1726,13 @@ export class FeatPicker extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!root) return;
 
     const logicButton = root.querySelector('[data-action="toggleTraitLogic"]');
-    if (logicButton) logicButton.textContent = this.traitLogic === 'and' ? 'AND' : 'OR';
+    if (logicButton) logicButton.textContent = this.traitLogic === 'and' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.AND') : game.i18n.localize('PF2E_LEVELER.INTERFACE.OR');
 
     const skillFilterGroup = root.querySelector('[data-role="skill-filter-group"]');
     if (skillFilterGroup) skillFilterGroup.style.display = this._showSkillFilter ? '' : 'none';
 
     const skillLogicButton = root.querySelector('[data-action="toggleSkillLogic"]');
-    if (skillLogicButton) skillLogicButton.textContent = this.skillLogic === 'and' ? 'AND' : 'OR';
+    if (skillLogicButton) skillLogicButton.textContent = this.skillLogic === 'and' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.AND') : game.i18n.localize('PF2E_LEVELER.INTERFACE.OR');
 
     const prereqToggle = root.querySelector('[data-action="togglePrereqFilter"]');
     if (prereqToggle) prereqToggle.classList.toggle('active', this.hideFailedPrereqs);

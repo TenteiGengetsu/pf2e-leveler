@@ -1,4 +1,5 @@
 import { EQUIPMENT_ITEM_TYPES, MODULE_ID } from '../constants.js';
+import { getCompendiumReadCacheVersion } from '../compendiums/read-cache.js';
 import { getCompendiumKeysForCategory } from '../compendiums/catalog.js';
 import { loadPackEntries } from '../compendiums/pack-entries.js';
 import { WEAPON_INDEX_FIELDS, withPreparedWeaponData } from '../compendiums/indexed-weapons.js';
@@ -844,7 +845,7 @@ export class ItemPicker extends HandlebarsApplicationMixin(ApplicationV2) {
 
       if (action === 'toggleArmorFilterLogic') {
         this.armorFilterLogic = this.armorFilterLogic === 'and' ? 'or' : 'and';
-        target.textContent = this.armorFilterLogic === 'and' ? 'AND' : 'OR';
+        target.textContent = this.armorFilterLogic === 'and' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.AND') : game.i18n.localize('PF2E_LEVELER.INTERFACE.OR');
         this._updateList();
         return;
       }
@@ -871,7 +872,7 @@ export class ItemPicker extends HandlebarsApplicationMixin(ApplicationV2) {
 
       if (action === 'toggleWeaponFilterLogic') {
         this.weaponFilterLogic = this.weaponFilterLogic === 'and' ? 'or' : 'and';
-        target.textContent = this.weaponFilterLogic === 'and' ? 'AND' : 'OR';
+        target.textContent = this.weaponFilterLogic === 'and' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.AND') : game.i18n.localize('PF2E_LEVELER.INTERFACE.OR');
         this._updateList();
         return;
       }
@@ -898,7 +899,7 @@ export class ItemPicker extends HandlebarsApplicationMixin(ApplicationV2) {
 
       if (action === 'toggleTraitLogic') {
         this.traitLogic = this.traitLogic === 'and' ? 'or' : 'and';
-        target.textContent = this.traitLogic === 'and' ? 'AND' : 'OR';
+        target.textContent = this.traitLogic === 'and' ? game.i18n.localize('PF2E_LEVELER.INTERFACE.AND') : game.i18n.localize('PF2E_LEVELER.INTERFACE.OR');
         this._updateList();
         return;
       }
@@ -1171,6 +1172,7 @@ function getItemLevel(item) {
 }
 
 let _itemCache = null;
+let itemCacheVersion = -1;
 
 // Everything the picker, its template and its onSelect callers read off a compendium item:
 // listing/filters (traits incl. rarity, level, price, category, group, publication incl.
@@ -1184,7 +1186,8 @@ const ITEM_ENTRY_FIELDS = [
 ];
 
 export async function loadItems() {
-  if (_itemCache) return _itemCache;
+  const version = getCompendiumReadCacheVersion();
+  if (_itemCache && itemCacheVersion === version) return _itemCache;
   const keys = getCompendiumKeysForCategory('equipment');
   const items = [];
   for (const key of keys) {
@@ -1216,6 +1219,7 @@ export async function loadItems() {
   _itemCache = items.filter((item) =>
     isRarityAllowedForCurrentUser(item?.system?.traits?.rarity ?? item?.rarity ?? 'common'));
   annotateGuidance(_itemCache);
+  itemCacheVersion = version;
   return _itemCache;
 }
 

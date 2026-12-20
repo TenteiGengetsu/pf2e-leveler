@@ -10,7 +10,7 @@ import { ClassRegistry } from '../../classes/registry.js';
 export class AnimistHandler extends CasterBaseHandler {
   getExtraSteps() {
     return [
-      { id: 'apparitions', label: 'Apparitions', visible: () => true },
+      { id: 'apparitions', label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.APPARITIONS'), visible: () => true },
     ];
   }
 

@@ -3,7 +3,7 @@ import { BaseClassHandler } from './base.js';
 export class ThaumaturgeHandler extends BaseClassHandler {
   getExtraSteps() {
     return [
-      { id: 'implement', label: 'Implement', visible: () => true },
+      { id: 'implement', label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.IMPLEMENT'), visible: () => true },
     ];
   }
 

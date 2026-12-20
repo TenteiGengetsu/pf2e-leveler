@@ -38,7 +38,7 @@
       <div class="picker__filter-group picker__filter-group--compact">
         <div class="wizard-trait-input spell-picker__trait-input picker__trait-autocomplete-wrap">
           <input type="text" class="wizard-trait-input__field" placeholder="{{localize 'PF2E_LEVELER.SPELLS.TRAIT_FILTER'}}" data-tooltip="{{localize 'PF2E_LEVELER.SPELLS.TRAIT_FILTER_HINT'}}" data-action="traitInput" autocomplete="off">
-          <button type="button" class="picker__prereq-toggle" data-action="toggleTraitLogic">{{#if (eq traitLogic "and")}}AND{{else}}OR{{/if}}</button>
+          <button type="button" class="picker__prereq-toggle" data-action="toggleTraitLogic">{{#if (eq traitLogic "and")}}{{localize 'PF2E_LEVELER.INTERFACE.AND'}}{{else}}{{localize 'PF2E_LEVELER.INTERFACE.OR'}}{{/if}}</button>
           <ul class="picker__trait-autocomplete" data-role="trait-autocomplete"></ul>
         </div>
         <div class="picker__source-list picker__source-list--compact" data-role="selected-trait-chips" {{#unless selectedTraitChips.length}}style="display:none"{{/unless}}>
@@ -103,9 +103,9 @@
                   data-action="toggleFilterSection"
                   data-section="armor"
                   aria-expanded="{{#if filterSections.armor.collapsed}}false{{else}}true{{/if}}">
-            <span>Armor Filters</span>
+            <span>{{localize 'PF2E_LEVELER.INTERFACE.ARMOR_FILTERS'}}</span>
           </button>
-          <button type="button" class="picker__prereq-toggle picker__prereq-toggle--section" data-action="toggleArmorFilterLogic">{{#if (eq armorFilterLogic "and")}}AND{{else}}OR{{/if}}</button>
+          <button type="button" class="picker__prereq-toggle picker__prereq-toggle--section" data-action="toggleArmorFilterLogic">{{#if (eq armorFilterLogic "and")}}{{localize 'PF2E_LEVELER.INTERFACE.AND'}}{{else}}{{localize 'PF2E_LEVELER.INTERFACE.OR'}}{{/if}}</button>
           <span class="picker__section-meta">
             <span class="picker__section-summary" data-section-summary="armor">
               {{#if filterSections.armor.activeCount}}({{filterSections.armor.summary}}){{/if}}
@@ -144,9 +144,9 @@
                   data-action="toggleFilterSection"
                   data-section="weapon"
                   aria-expanded="{{#if filterSections.weapon.collapsed}}false{{else}}true{{/if}}">
-            <span>Weapon Filters</span>
+            <span>{{localize 'PF2E_LEVELER.INTERFACE.WEAPON_FILTERS'}}</span>
           </button>
-          <button type="button" class="picker__prereq-toggle picker__prereq-toggle--section" data-action="toggleWeaponFilterLogic">{{#if (eq weaponFilterLogic "and")}}AND{{else}}OR{{/if}}</button>
+          <button type="button" class="picker__prereq-toggle picker__prereq-toggle--section" data-action="toggleWeaponFilterLogic">{{#if (eq weaponFilterLogic "and")}}{{localize 'PF2E_LEVELER.INTERFACE.AND'}}{{else}}{{localize 'PF2E_LEVELER.INTERFACE.OR'}}{{/if}}</button>
           <span class="picker__section-meta">
             <span class="picker__section-summary" data-section-summary="weapon">
               {{#if filterSections.weapon.activeCount}}({{filterSections.weapon.summary}}){{/if}}
@@ -282,7 +282,7 @@
             <div class="item-option__header">
               <span class="item-option__name" data-action="viewItem" data-uuid="{{this.uuid}}">{{this.name}}</span>
               {{#if this.alreadyTaken}}<span class="tag tag--muted tag--tiny"><i class="fa-solid fa-check"></i> {{localize "PF2E_LEVELER.ITEM_PICKER.TAKEN"}}</span>{{/if}}
-              <span class="item-option__level">Lv {{this.itemLevel}}</span>
+              <span class="item-option__level">{{format "PF2E_LEVELER.UI.LEVEL" level=this.itemLevel}}</span>
               {{#if this.priceLabel}}<span class="item-option__level">{{this.priceLabel}}</span>{{/if}}
             </div>
             <div class="item-option__traits">

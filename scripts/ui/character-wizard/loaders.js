@@ -1,4 +1,5 @@
 import { ANCESTRY_TRAIT_ALIASES, EQUIPMENT_ITEM_TYPES, SUBCLASS_TAGS } from '../../constants.js';
+import { getCompendiumReadCacheVersion, invalidateCompendiumReadCache } from '../../compendiums/read-cache.js';
 import { getCompendiumKeysForCategory } from '../../compendiums/catalog.js';
 import { loadPackEntries } from '../../compendiums/pack-entries.js';
 import { WEAPON_INDEX_FIELDS, withPreparedWeaponData } from '../../compendiums/indexed-weapons.js';
@@ -35,14 +36,13 @@ const COMPENDIUM_ENTRY_FIELDS = [
   'system.keyAbility',
 ];
 
-let compendiumCacheVersion = 0;
+let compendiumCacheVersion = getCompendiumReadCacheVersion();
 // Mapped pack entries are shared by every wizard and planner until invalidated. Consumers only
 // filter, spread or copy them; keyed by pack so a replaced pack never serves stale entries.
 let sharedPackEntries = new WeakMap();
 
 export function invalidateCharacterWizardCompendiumCaches() {
-  compendiumCacheVersion += 1;
-  sharedPackEntries = new WeakMap();
+  invalidateCompendiumReadCache();
 }
 
 export async function loadCompendium(wizard, key) {
@@ -59,8 +59,9 @@ export async function loadCompendium(wizard, key) {
       if (cache.get(pack) === pending) cache.delete(pack);
     });
   }
+  const cacheForWizard = wizard._compendiumCache;
   const items = await pending;
-  wizard._compendiumCache[key] = items;
+  cacheForWizard[key] = items;
   return items;
 }
 
@@ -87,13 +88,15 @@ async function mapCompendiumEntries(pack, key) {
     rarity: d.system?.traits?.rarity ?? 'common',
     level: d.system?.level?.value ?? 0,
     category: normalizeCategoryValue(d.system?.category),
+    group: typeof d.system?.group === 'string' ? d.system.group : d.system?.group?.value ?? null,
     ancestrySlug: d.system?.ancestry?.slug ?? null,
     usage: d.system?.usage?.value ?? null,
     bulk: d.system?.bulk?.value ?? null,
     range: normalizeRangeValue(d.system?.range ?? null),
     isRanged: isRangedWeaponData(d.system),
     damageTypes: extractDamageTypes(d),
-    isMagical: (d.system?.traits?.value ?? []).includes('magical'),
+    isMagical: typeof d.isMagical === 'boolean' ? d.isMagical
+      : (d.system?.traits?.value ?? []).some((trait) => ['magical', 'arcane', 'divine', 'occult', 'primal'].includes(trait)),
     trainedSkills: d.system?.trainedSkills?.value ?? [],
     boosts: normalizeBoostEntries(d.system?.boosts ?? {}),
     boostSets: normalizeBoostChoiceSets(d.system?.boosts ?? {}),
@@ -124,6 +127,7 @@ export async function loadCompendiumCategory(wizard, category, cacheKey = `categ
 }
 
 export async function loadAncestries(wizard) {
+  ensureFreshCompendiumCache(wizard);
   const cacheKey = 'ancestries';
   if (wizard._compendiumCache[cacheKey]) return wizard._compendiumCache[cacheKey];
   const all = await loadCompendiumCategory(wizard, 'ancestries', cacheKey);
@@ -150,6 +154,7 @@ export async function loadAncestries(wizard) {
 }
 
 export async function loadBackgrounds(wizard) {
+  ensureFreshCompendiumCache(wizard);
   const cacheKey = 'backgrounds';
   if (wizard._compendiumCache[cacheKey]) {
     wizard._compendiumCache[cacheKey] = wizard._compendiumCache[cacheKey].map(normalizeBackgroundEntry);
@@ -165,6 +170,7 @@ export async function loadBackgrounds(wizard) {
 }
 
 export async function loadClasses(wizard) {
+  ensureFreshCompendiumCache(wizard);
   const cacheKey = 'classes';
   if (wizard._compendiumCache[cacheKey]) return wizard._compendiumCache[cacheKey];
   const all = await loadCompendiumCategory(wizard, 'classes', cacheKey);
@@ -191,6 +197,7 @@ export async function loadClasses(wizard) {
 }
 
 export async function loadDeities(wizard) {
+  ensureFreshCompendiumCache(wizard);
   const cacheKey = 'deities';
   if (wizard._compendiumCache[cacheKey]) return wizard._compendiumCache[cacheKey];
   const all = await loadCompendiumCategory(wizard, 'deities', cacheKey);
@@ -472,6 +479,7 @@ export async function loadThaumaturgeImplements(wizard, classEntry = wizard.data
 }
 
 export async function loadCommanderTactics(wizard, classEntry = wizard.data.class) {
+  ensureFreshCompendiumCache(wizard);
   if (classEntry?.slug !== 'commander') return [];
   const cacheKey = 'commander-tactics';
   if (wizard._compendiumCache[cacheKey]) return wizard._compendiumCache[cacheKey];
@@ -606,6 +614,7 @@ export async function loadKineticImpulses(wizard, data) {
 }
 
 export async function loadTaggedClassFeatures(wizard, tag, cacheKey, { includeSubclassData = false, packageName = null } = {}) {
+  ensureFreshCompendiumCache(wizard);
   if (wizard._compendiumCache[cacheKey]) return wizard._compendiumCache[cacheKey];
   const docs = packageName
     ? await loadClassFeatureDocsForClass(wizard, { sourcePackage: packageName })
@@ -914,12 +923,17 @@ function compactSourceOwnerLabel(label) {
 
 function ensureFreshCompendiumCache(wizard) {
   if (!wizard) return;
+  const version = getCompendiumReadCacheVersion();
+  if (compendiumCacheVersion !== version) {
+    sharedPackEntries = new WeakMap();
+    compendiumCacheVersion = version;
+  }
   if (wizard._compendiumCacheVersion == null) {
-    wizard._compendiumCacheVersion = compendiumCacheVersion;
+    wizard._compendiumCacheVersion = version;
     if (!wizard._compendiumCache) wizard._compendiumCache = {};
     return;
   }
-  if (wizard._compendiumCacheVersion === compendiumCacheVersion && wizard._compendiumCache) return;
+  if (wizard._compendiumCacheVersion === version && wizard._compendiumCache) return;
   wizard._compendiumCache = {};
-  wizard._compendiumCacheVersion = compendiumCacheVersion;
+  wizard._compendiumCacheVersion = version;
 }

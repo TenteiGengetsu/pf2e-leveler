@@ -49,13 +49,13 @@ export async function promptApplyRetraining(actor, plan, level) {
   const levelData = getLevelData(plan, level);
   const retrainCount = (levelData?.retrainedFeats?.length ?? 0) + (levelData?.retrainedSkillIncreases?.length ?? 0);
   if (retrainCount === 0) {
-    notify('No retraining planned for this level.', 'warn');
+    notify(game.i18n.localize('PF2E_LEVELER.INTERFACE.NO_RETRAINING_PLANNED_FOR_THIS_LEVEL'), 'warn');
     return false;
   }
 
   const confirmed = await foundry.applications.api.DialogV2.confirm({
-    window: { title: 'Apply Downtime Retraining' },
-    content: `<p>Apply downtime retraining for level ${level}?</p>`,
+    window: { title: game.i18n.localize('PF2E_LEVELER.INTERFACE.APPLY_DOWNTIME_RETRAINING') },
+    content: `<p>${game.i18n.format('PF2E_LEVELER.INTERFACE.CONFIRM_RETRAINING', { level })}</p>`,
     modal: true,
   });
 
@@ -114,7 +114,7 @@ export async function applyRetraining(actor, plan, level) {
     const levelData = getLevelData(plan, level);
     const retrainCount = (levelData?.retrainedFeats?.length ?? 0) + (levelData?.retrainedSkillIncreases?.length ?? 0);
     if (retrainCount === 0) {
-      notify('No retraining planned for this level.', 'warn');
+      notify(game.i18n.localize('PF2E_LEVELER.INTERFACE.NO_RETRAINING_PLANNED_FOR_THIS_LEVEL'), 'warn');
       return false;
     }
 
@@ -152,18 +152,18 @@ async function createRetrainingMessage(actor, level, applied) {
   const sections = [];
 
   const featRetrains = applied.featRetrains
-    ?.map((entry) => `${entry.original?.name ?? 'Old Feat'} -> ${formatChatLink(entry.replacement)}`)
+    ?.map((entry) => `${entry.original?.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.OLD_FEAT')} -> ${formatChatLink(entry.replacement)}`)
     .filter(Boolean) ?? [];
-  if (featRetrains.length) sections.push(buildChatSection('Retrained Feats', featRetrains));
+  if (featRetrains.length) sections.push(buildChatSection(game.i18n.localize('PF2E_LEVELER.INTERFACE.RETRAINED_FEATS'), featRetrains));
 
   const skillRetrains = applied.skillRetrains
     ?.map((entry) => `${formatSkillSlug(entry.original?.skill)} -> ${formatSkillSlug(entry.replacement?.skill)} (${RANK_LABELS[entry.replacement?.rank] ?? entry.replacement?.rank})`)
     .filter(Boolean) ?? [];
-  if (skillRetrains.length) sections.push(buildChatSection('Retrained Skills', skillRetrains));
+  if (skillRetrains.length) sections.push(buildChatSection(game.i18n.localize('PF2E_LEVELER.INTERFACE.RETRAINED_SKILLS'), skillRetrains));
 
   const content = buildChatCard({
     eyebrow: `Level ${level}`,
-    title: 'Downtime Retraining',
+    title: game.i18n.localize('PF2E_LEVELER.INTERFACE.DOWNTIME_RETRAINING'),
     accent: '#9f7aea',
     sections,
   });
@@ -184,10 +184,10 @@ async function createLevelUpMessage(actor, plan, level, applied) {
   }
 
   const featRetrains = applied.featRetrains
-    ?.map((entry) => `${entry.original?.name ?? 'Old Feat'} -> ${formatChatLink(entry.replacement)}`)
+    ?.map((entry) => `${entry.original?.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.OLD_FEAT')} -> ${formatChatLink(entry.replacement)}`)
     .filter(Boolean) ?? [];
   if (featRetrains.length) {
-    sections.push(buildChatSection('Retrained Feats', featRetrains));
+    sections.push(buildChatSection(game.i18n.localize('PF2E_LEVELER.INTERFACE.RETRAINED_FEATS'), featRetrains));
   }
 
   const skillChanges = applied.skills
@@ -201,7 +201,7 @@ async function createLevelUpMessage(actor, plan, level, applied) {
     ?.map((entry) => `${formatSkillSlug(entry.original?.skill)} -> ${formatSkillSlug(entry.replacement?.skill)} (${RANK_LABELS[entry.replacement?.rank] ?? entry.replacement?.rank})`)
     .filter(Boolean) ?? [];
   if (skillRetrains.length) {
-    sections.push(buildChatSection('Retrained Skills', skillRetrains));
+    sections.push(buildChatSection(game.i18n.localize('PF2E_LEVELER.INTERFACE.RETRAINED_SKILLS'), skillRetrains));
   }
 
   const languages = applied.languages.map((slug) => localizeLanguageSlug(slug)).filter(Boolean);
@@ -211,7 +211,7 @@ async function createLevelUpMessage(actor, plan, level, applied) {
 
   const boosts = applied.boosts.map((boost) => String(boost).toUpperCase()).filter(Boolean);
   if (boosts.length) {
-    sections.push(buildChatSection('Ability Boosts', boosts));
+    sections.push(buildChatSection(game.i18n.localize('PF2E_LEVELER.SECTIONS.ABILITY_BOOSTS'), boosts));
   }
 
   const spells = applied.spells?.map((s) => `${formatChatLink(s)}${s.rank ? ` (${s.rank})` : ''}`).filter(Boolean) ?? [];
@@ -222,7 +222,7 @@ async function createLevelUpMessage(actor, plan, level, applied) {
   }
 
   const spellSwaps = applied.spellSwaps?.map((entry) => (
-    `${entry.original?.name ?? 'Old Spell'} -> ${formatChatLink(entry.replacement)}`
+    `${entry.original?.name ?? game.i18n.localize('PF2E_LEVELER.INTERFACE.OLD_SPELL')} -> ${formatChatLink(entry.replacement)}`
   )).filter(Boolean) ?? [];
   if (spellSwaps.length) {
     sections.push(buildChatSection(game.i18n.localize('PF2E_LEVELER.SPELLS.REPERTOIRE_SWAP'), spellSwaps));

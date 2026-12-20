@@ -346,12 +346,12 @@
       "CREATE": "Create Character",
       "EXPORT": "Export",
       "IMPORT": "Import",
-        "CONFIRM_TITLE": "Create Character",
-        "CONFIRM_BODY": "Apply all selections to this character? This will add ancestry, heritage, background, class, feats, and other choices.",
-        "HIGHER_LEVEL_REDIRECT_TITLE": "Open Level Planner",
-        "HIGHER_LEVEL_REDIRECT_BODY": "This higher-level character already has an ancestry and class selected. Use the level planner instead of character creation.",
-        "CREATION_COMPLETE": "Character created successfully!",
-        "CREATION_FAILED": "Character creation stopped because of an error. Check the browser console (F12) for details.",
+      "CONFIRM_TITLE": "Create Character",
+      "CONFIRM_BODY": "Apply all selections to this character? This will add ancestry, heritage, background, class, feats, and other choices.",
+      "HIGHER_LEVEL_REDIRECT_TITLE": "Open Level Planner",
+      "HIGHER_LEVEL_REDIRECT_BODY": "This higher-level character already has an ancestry and class selected. Use the level planner instead of character creation.",
+      "CREATION_COMPLETE": "Character created successfully!",
+      "CREATION_FAILED": "Character creation stopped because of an error. Check the browser console (F12) for details.",
       "BOOSTS_HINT": "Choose 4 different ability scores to boost.",
       "SKILLS_HINT": "Choose {count} additional skills to train.",
       "REQUIRED_SKILL_TRAINING": "Required Skill Training",
@@ -419,7 +419,12 @@
         "REMINDER_SUBCONSCIOUS_SUFFIX": "as your subconscious mind.",
         "REMINDER_THESIS_SUFFIX": "as your arcane thesis.",
         "REMINDER_WITH": "with",
-        "REMINDER_PERIOD": "."
+        "REMINDER_PERIOD": ".",
+        "INNOVATION_WEAPON": "Innovation Weapon",
+        "INNOVATION_ARMOR": "Innovation Armor",
+        "INITIAL_MODIFICATION": "Initial Modification",
+        "HOLY": "Holy",
+        "UNHOLY": "Unholy"
       },
       "APPLY_OVERLAY": {
         "EYEBROW": "Creating Character",
@@ -427,11 +432,17 @@
         "PROMPT": "Prompt",
         "USE": "Use",
         "SOURCE": "Source",
-        "USE_IN_PROMPTS": "Use These In PF2E Prompts",
-        "WIZARD_SELECTION_MISSING": "wizard selection missing"
+        "USE_IN_PROMPTS": "Saved Selections",
+        "WIZARD_SELECTION_MISSING": "wizard selection missing",
+        "SELECT_OPTION": "Choose an option",
+        "CONTINUE": "Continue import",
+        "SKIP_CHOICE": "Skip optional choice",
+        "COMPLETE_CHOICES": "Complete the remaining choices in this step before importing.",
+        "NO_VALID_CHOICES": "{source}: PF2e found no valid options for “{prompt}”.",
+        "ADAPTER_UNAVAILABLE": "This system version cannot resolve choices inside PF2e Leveler."
       },
-      "PENDING_TITLE": "Additional Choices After Creation",
-      "PENDING_HINT": "The PF2e system will prompt you with the following choices after your character is created:",
+      "PENDING_TITLE": "Possible Additional Choices",
+      "PENDING_HINT": "If any of these choices still need a selection, the wizard will ask for it before it applies the item.",
       "FEAT_CHOICES": "Feat Choices",
       "AUTO_TRAINED_CLASS": "Class",
       "AUTO_TRAINED_BACKGROUND": "Background",
@@ -555,39 +566,93 @@
     "SORCERER": {
       "NAME": "Sorcerer"
     },
-    "BARBARIAN": { "NAME": "Barbarian" },
-    "BARD": { "NAME": "Bard" },
-    "CHAMPION": { "NAME": "Champion" },
-    "CLERIC": { "NAME": "Cleric" },
-    "COMMANDER": { "NAME": "Commander" },
-    "DAREDEVIL": { "NAME": "Daredevil" },
-    "DRUID": { "NAME": "Druid" },
-    "EXEMPLAR": { "NAME": "Exemplar" },
-    "FIGHTER": { "NAME": "Fighter" },
-    "GUARDIAN": { "NAME": "Guardian" },
-    "GUNSLINGER": { "NAME": "Gunslinger" },
-    "INVENTOR": { "NAME": "Inventor" },
-    "INVESTIGATOR": { "NAME": "Investigator" },
-    "KINETICIST": { "NAME": "Kineticist" },
-    "MAGUS": { "NAME": "Magus" },
-    "MONK": { "NAME": "Monk" },
-    "NECROMANCER": { "NAME": "Necromancer" },
-    "ORACLE": { "NAME": "Oracle" },
-    "PSYCHIC": { "NAME": "Psychic" },
-    "RANGER": { "NAME": "Ranger" },
-    "ROGUE": { "NAME": "Rogue" },
+    "BARBARIAN": {
+      "NAME": "Barbarian"
+    },
+    "BARD": {
+      "NAME": "Bard"
+    },
+    "CHAMPION": {
+      "NAME": "Champion"
+    },
+    "CLERIC": {
+      "NAME": "Cleric"
+    },
+    "COMMANDER": {
+      "NAME": "Commander"
+    },
+    "DAREDEVIL": {
+      "NAME": "Daredevil"
+    },
+    "DRUID": {
+      "NAME": "Druid"
+    },
+    "EXEMPLAR": {
+      "NAME": "Exemplar"
+    },
+    "FIGHTER": {
+      "NAME": "Fighter"
+    },
+    "GUARDIAN": {
+      "NAME": "Guardian"
+    },
+    "GUNSLINGER": {
+      "NAME": "Gunslinger"
+    },
+    "INVENTOR": {
+      "NAME": "Inventor"
+    },
+    "INVESTIGATOR": {
+      "NAME": "Investigator"
+    },
+    "KINETICIST": {
+      "NAME": "Kineticist"
+    },
+    "MAGUS": {
+      "NAME": "Magus"
+    },
+    "MONK": {
+      "NAME": "Monk"
+    },
+    "NECROMANCER": {
+      "NAME": "Necromancer"
+    },
+    "ORACLE": {
+      "NAME": "Oracle"
+    },
+    "PSYCHIC": {
+      "NAME": "Psychic"
+    },
+    "RANGER": {
+      "NAME": "Ranger"
+    },
+    "ROGUE": {
+      "NAME": "Rogue"
+    },
     "RUNESMITH": {
       "NAME": "Runesmith",
       "RUNIC_REPERTOIRE": "Runic Repertoire",
       "REPERTOIRE_LIMITS": "{known} runes known; {etched} runes etched.",
       "RECORD_INITIAL_RUNES": "After creation, record your {known} known runes and {etched} etched runes on the character sheet."
     },
-    "SLAYER": { "NAME": "Slayer" },
-    "SUMMONER": { "NAME": "Summoner" },
-    "SWASHBUCKLER": { "NAME": "Swashbuckler" },
-    "THAUMATURGE": { "NAME": "Thaumaturge" },
-    "WITCH": { "NAME": "Witch" },
-    "WIZARD": { "NAME": "Wizard" },
+    "SLAYER": {
+      "NAME": "Slayer"
+    },
+    "SUMMONER": {
+      "NAME": "Summoner"
+    },
+    "SWASHBUCKLER": {
+      "NAME": "Swashbuckler"
+    },
+    "THAUMATURGE": {
+      "NAME": "Thaumaturge"
+    },
+    "WITCH": {
+      "NAME": "Witch"
+    },
+    "WIZARD": {
+      "NAME": "Wizard"
+    },
     "PREREQUISITES": {
       "MET": "All prerequisites met",
       "UNMET": "Prerequisites not met",
@@ -872,6 +937,154 @@
       "CLOSE": "Close",
       "NOTIFY": "{author} commented on \"{part}\"",
       "BADGE_AWAITING": "{count} comment thread(s) awaiting your reply"
+    },
+    "INTERFACE": {
+      "ALREADY_TRAINED_FROM_SOURCE": "Already trained from {source}",
+      "COUNT_REMAINING": "{count} remaining.",
+      "SUBCLASS_OPTIONS": "{subclass} Options",
+      "CURRICULUM_COUNTS": "Choose {cantrips} curriculum cantrip and {spells} 1st-rank curriculum spells.",
+      "CANTRIPS": "Cantrips",
+      "1ST_RANK_SPELLS": "1st-Rank Spells",
+      "SKILL_FILTER_LOGIC": "Skill filter logic",
+      "ATTRIBUTE_FILTER_LOGIC": "Attribute filter logic",
+      "FILTER_WEAPONS": "Filter weapons...",
+      "ALL": "All",
+      "ANY": "Any",
+      "ATTRIBUTES": "Attributes",
+      "SIMPLE": "Simple",
+      "MARTIAL": "Martial",
+      "ADVANCED": "Advanced",
+      "MELEE": "Melee",
+      "RANGED": "Ranged",
+      "GRANTED_BY": "Granted by",
+      "GRANTED_CHOICES": "Granted Choices",
+      "CONFIGURE": "Configure",
+      "CHOOSE": "Choose",
+      "SELECTED_AS_AN_ADDITIONAL_SKILL": "Selected as an additional skill",
+      "USE_THE_FEAT_PICKER_TO_CHOOSE_AN_OPTION_FOR_THIS_GRANT": "Use the feat picker to choose an option for this grant.",
+      "USE_THE_SPELL_PICKER_TO_CHOOSE_A_SPELL_FOR_THIS_GRANT": "Use the spell picker to choose a spell for this grant.",
+      "BROWSE_FEATS": "Browse Feats",
+      "ALTERNATE_ANCESTRY_BOOSTS": "Alternate Ancestry Boosts",
+      "PARAGON": "(Paragon)",
+      "CANTRIPS_TITLE": "Cantrips:",
+      "RANK_ONE_TITLE": "1st-rank spells:",
+      "THESE_FOCUS_CANTRIPS_WILL_BE_ADDED_AUTOMATICALLY": "These focus cantrips will be added automatically.",
+      "THESE_FOCUS_SPELLS_WILL_BE_ADDED_AUTOMATICALLY": "These focus spells will be added automatically.",
+      "AND": "AND",
+      "OR": "OR",
+      "ARMOR_FILTERS": "Armor Filters",
+      "WEAPON_FILTERS": "Weapon Filters",
+      "COUNT_NEW": "{count} new",
+      "COUNT_TOTAL": "{count} total",
+      "ADD_LABEL_SPELL": "Add {label} Spell",
+      "TRADITION_CANTRIPS": "{tradition} cantrips",
+      "LABEL_SPELLS": "{label} spells",
+      "STARTING_SKILLS": "Starting Skills",
+      "GRANTED_CHOICES_INLINE": "Granted choices",
+      "STARTING_SKILL_TRAINING": "Starting Skill Training",
+      "APPLY_DOWNTIME_RETRAINING": "Apply Downtime Retraining",
+      "APPLY_DOWNTIME": "Apply Downtime",
+      "DOWNTIME_RETRAINING": "Downtime Retraining",
+      "RETRAIN_FEAT": "Retrain Feat",
+      "RETRAIN_SKILL_INCREASE": "Retrain Skill Increase",
+      "NO_RETRAINING_PLANNED": "No retraining planned.",
+      "PARTIAL_BOOST": "(partial)",
+      "SHOW": "SHOW",
+      "HIDE": "HIDE",
+      "STARTING_CHARACTER_CREATION": "Starting character creation...",
+      "CONFIGURE_GRANT_CHOICE": "Configure Grant Choice",
+      "COUNT": "Count",
+      "KIND": "Kind",
+      "ITEM": "Item",
+      "FORMULA": "Formula",
+      "CHOOSE_FORMULAS": "Choose Formulas",
+      "CHOOSE_GRANTED_ITEMS": "Choose Granted Items",
+      "FEAT_CHOICE": "Feat Choice",
+      "SPELL_CHOICE": "Spell Choice",
+      "SELECT_A_SKILL": "Select a skill.",
+      "SELECT_A_SPELL": "Select a spell.",
+      "SELECT_A_CANTRIP": "Select a cantrip.",
+      "SELECT_A_QI_SPELL": "Select a qi spell.",
+      "SELECT_A_GRAVE_SPELL_FROM_ANOTHER_GRIM_FASCINATION": "Select a grave spell from another grim fascination.",
+      "CHOOSE_REPLACEMENT_SKILL": "Choose Replacement Skill",
+      "SEARCH_ORIGINAL_CHOICES": "Search original choices",
+      "SEARCH_REPLACEMENT_SKILLS": "Search replacement skills",
+      "NO_OWNED_FEATS_AVAILABLE_TO_RETRAIN": "No owned feats available to retrain.",
+      "NO_SKILL_INCREASES_AVAILABLE_TO_RETRAIN": "No skill increases available to retrain.",
+      "NO_ELIGIBLE_REPLACEMENT_SKILLS_AVAILABLE": "No eligible replacement skills available.",
+      "DOWNTIME_RETRAINING_FEAT": "Downtime Retraining: Feat",
+      "DOWNTIME_RETRAINING_SKILL_INCREASE": "Downtime Retraining: Skill Increase",
+      "ARCHETYPE_FEAT": "Archetype Feat",
+      "CUSTOM_FEAT": "Custom Feat",
+      "SELECT": "-- Select --",
+      "ARCANE": "Arcane",
+      "DIVINE": "Divine",
+      "OCCULT": "Occult",
+      "PRIMAL": "Primal",
+      "PREPARED_CASTER": "Prepared",
+      "SPONTANEOUS": "Spontaneous",
+      "INNATE": "Innate",
+      "ORIGINAL_LEVEL": "Original Level {level}",
+      "ONE_WEEK": "1 week",
+      "ORIGINAL_LEVEL_UNKNOWN": "Original Level Unknown",
+      "CHOOSE_REPLACEMENT": "Choose replacement",
+      "ORIGINAL_FEAT": "Original feat",
+      "SELECT_A_LANGUAGE": "Select a language.",
+      "SELECT_A_LORE_SKILL": "Select a Lore skill.",
+      "SELECT_A_COMMON_BACKGROUND": "Select a common background.",
+      "APPLYING_ANCESTRY_BACKGROUND_AND_CLASS": "Applying ancestry, background, and class...",
+      "WAITING_FOR_THE_PF2E_SYSTEM_TO_FINISH_INITIALIZING_ITEMS": "Waiting for the PF2E system to finish initializing items...",
+      "APPLYING_BOOSTS_LANGUAGES_AND_SKILLS": "Applying boosts, languages, and skills...",
+      "APPLYING_LORE_AND_LEVEL_1_FEATS": "Applying lore and level 1 feats...",
+      "APPLYING_CLASS_OPTIONS_AND_GRANTED_ITEMS": "Applying class options and granted items...",
+      "FINALIZING_CLASS_SPECIFIC_FEATURES": "Finalizing class-specific features...",
+      "CREATING_SUMMARY_MESSAGE": "Creating summary message...",
+      "CHARACTER_CREATION_COMPLETE": "Character creation complete.",
+      "NO_RETRAINING_PLANNED_FOR_THIS_LEVEL": "No retraining planned for this level.",
+      "RETRAINED_FEATS": "Retrained Feats",
+      "RETRAINED_SKILLS": "Retrained Skills",
+      "OLD_FEAT": "Old Feat",
+      "OLD_SPELL": "Old Spell",
+      "CONFIRM_RETRAINING": "Apply downtime retraining for level {level}?",
+      "UNMET_FEAT": "{name}: prerequisites not met ({requirements})",
+      "ALREADY_TRAINED": "{name}: {skill} is already trained",
+      "CONFIGURE_GRANT": "{name}: configure {kind} grant choices",
+      "MISSING_GRANTS": "{name}: {count} {kind} grant choice(s) not yet selected",
+      "MISSING_REPLACEMENT_FEAT": "{name}: replacement feat not selected",
+      "MISSING_ORIGINAL_FEAT": "{name}: original feat can no longer be found",
+      "MISSING_REPLACEMENT_SKILL": "{name}: replacement skill not selected",
+      "RETRAIN_RANK": "{skill} exceeds retrained rank {rank}",
+      "MISSING_ORIGINAL_INCREASE": "{name}: original skill increase can no longer be found",
+      "SKILL_RANK_LIMIT": "{skill} rank {rank} exceeds maximum {max} at level {level}",
+      "BOOST_COUNT": "Need {count} boosts, selected {selected}",
+      "DUPLICATE_GRADUAL_BOOST": "{ability} already selected in this gradual ability boost set",
+      "INT_BONUS_SKILLS": "Need {count} Intelligence bonus skill selection(s), selected {selected}",
+      "INT_BONUS_LANGUAGES": "Need {count} Intelligence bonus language selection(s), selected {selected}",
+      "UNSELECTED": "{label} not selected",
+      "SKILL_RESTRICTION": "{name} must be a {skills} skill feat ({restriction})",
+      "REQUIRED_CLASS_FEAT": "Must select {name} as the 2nd-level class feat",
+      "MISSING_BOOK_SPELLS": "{count} spellbook spell(s) not yet selected",
+      "MISSING_BOOK_CANTRIPS": "{count} spellbook cantrip(s) not yet selected",
+      "MISSING_SPELLS": "{count} spell(s) not yet selected",
+      "MISSING_SIGNATURES": "{count} signature spell(s) not yet selected",
+      "MISSING_CANTRIPS": "{count} {name} cantrip(s) not yet selected",
+      "MISSING_RANK_SPELLS": "{count} {name} {rank}-rank spell(s) not yet selected",
+      "SKILL_OPTIONS": "{label} must apply to {skills}, or {last}",
+      "RANK_LIMIT": "Skill rank {rank} exceeds maximum {max} at level {level}",
+      "NO_SELECTIONS": "No selections made",
+      "NO_BOOSTS": "Ability boosts not selected",
+      "DUPLICATE_BOOSTS": "Duplicate ability boosts",
+      "THIS_INCREASE": "This increase",
+      "SKILL_INCREASE": "Skill increase",
+      "FEAT": "Feat",
+      "LABELED_INCREASE": "{label} skill increase",
+      "GRANT_FORMULA": "formula",
+      "GRANT_SPELL": "spell",
+      "GRANT_ITEM": "item",
+      "GRANT_FEAT": "feat",
+      "REPLACE_GRANTED": "Select a replacement skill ({skill} already granted)",
+      "REPLACE_TRAINED": "Select a replacement skill ({skill} already trained)",
+      "SELECT_CLASS_FEAT": "Select a {name} feat."
     }
   }
 }

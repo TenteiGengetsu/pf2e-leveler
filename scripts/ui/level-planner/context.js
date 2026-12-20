@@ -708,7 +708,7 @@ export async function buildInitialSkillChoiceSetsAndFallbacks(planner) {
         if (availableSkills.length > 0) {
           fallbacks.push({
             flag,
-            prompt: `Select a replacement skill (${localizeSkillSlug(skill)} already granted)`,
+            prompt: game.i18n.format('PF2E_LEVELER.INTERFACE.REPLACE_GRANTED', { skill: localizeSkillSlug(skill) }),
             sourceName,
             sourceUuid: itemUuid,
             originalSkill: skill,
@@ -861,7 +861,7 @@ async function extractInitialSkillFallbacks(item, rules, storedChoices, automati
 
     fallbacks.push({
       flag,
-      prompt: `Select a replacement skill (${localizeSkillSlug(originalSkill)} already trained)`,
+      prompt: game.i18n.format('PF2E_LEVELER.INTERFACE.REPLACE_TRAINED', { skill: localizeSkillSlug(originalSkill) }),
       sourceName,
       sourceUuid: itemUuid,
       originalSkill,

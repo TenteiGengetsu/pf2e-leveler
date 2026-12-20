@@ -18,6 +18,7 @@ jest.mock('../../../scripts/creation/apply-creation.js', () => ({
 }));
 
 jest.mock('../../../scripts/utils/i18n.js', () => ({
+  ...jest.requireActual('../../../scripts/utils/i18n.js'),
   localize: jest.fn((key) => key),
 }));
 

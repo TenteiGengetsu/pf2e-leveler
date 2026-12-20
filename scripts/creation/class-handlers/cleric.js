@@ -1,3 +1,4 @@
+import { formatDivineFont, formatSanctification } from '../../utils/i18n.js';
 import { CasterBaseHandler } from './caster-base.js';
 import { applyItem } from '../apply-creation.js';
 
@@ -14,11 +15,11 @@ export class ClericHandler extends CasterBaseHandler {
   getExtraSteps() {
     return [
       { id: 'deity', visible: () => true },
-      { id: 'sanctification', label: 'Sanctification', visible: (data) => {
+      { id: 'sanctification', label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.SANCTIFICATION'), visible: (data) => {
         const what = data.deity?.sanctification?.what ?? [];
         return what.length > 0;
       }},
-      { id: 'divineFont', label: 'Divine Font', visible: (data) => {
+      { id: 'divineFont', label: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.DIVINE_FONT'), visible: (data) => {
         const font = data.deity?.font ?? [];
         return font.length > 1;
       }},
@@ -51,18 +52,18 @@ export class ClericHandler extends CasterBaseHandler {
         sanctificationOptions: [
           ...what.map((v) => ({
             value: v,
-            label: v.charAt(0).toUpperCase() + v.slice(1),
+            label: formatSanctification(v),
             selected: data.sanctification === v,
           })),
           ...(modal === 'must' ? [] : [{
             value: 'none',
-            label: 'None',
+            label: game.i18n.localize('PF2E_LEVELER.CREATION.CHAT.NONE'),
             selected: data.sanctification === 'none',
           }]),
         ],
         modal,
         deityName: data.deity?.name,
-        stepTitle: 'Sanctification',
+        stepTitle: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.SANCTIFICATION'),
       };
     }
     if (stepId === 'divineFont') {
@@ -70,11 +71,11 @@ export class ClericHandler extends CasterBaseHandler {
       return {
         divineFontOptions: font.map((v) => ({
           value: v,
-          label: formatDivineFontLabel(v),
+          label: formatDivineFont(v),
           selected: data.divineFont === v,
         })),
-        stepTitle: 'Divine Font',
-        stepHint: 'Choose your divine font. This determines whether you channel heal or harm spells.',
+        stepTitle: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.DIVINE_FONT'),
+        stepHint: game.i18n.localize('PF2E_LEVELER.CREATION.WIZARD.DIVINE_FONT_HINT'),
       };
     }
     return null;

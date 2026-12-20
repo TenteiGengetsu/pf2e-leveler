@@ -1,3 +1,4 @@
+import { formatSanctification } from '../../utils/i18n.js';
 import { BaseClassHandler } from './base.js';
 import { CHAMPION_DEVOTION_SPELLS } from '../../data/subclass-spells.js';
 import { applyItem } from '../apply-creation.js';
@@ -46,12 +47,12 @@ export class ChampionHandler extends BaseClassHandler {
         sanctificationOptions: [
           ...what.map((v) => ({
             value: v,
-            label: v.charAt(0).toUpperCase() + v.slice(1),
+            label: formatSanctification(v),
             selected: data.sanctification === v,
           })),
           ...(modal === 'must' ? [] : [{
             value: 'none',
-            label: 'None',
+            label: game.i18n.localize('PF2E_LEVELER.CREATION.CHAT.NONE'),
             selected: data.sanctification === 'none',
           }]),
         ],
